@@ -1,59 +1,288 @@
-# EPatrimonio
+# e-Patrimônio — Front-End Web (Angular 22)
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.2.
+<p align="left">
+  <img src="docs/brasao.png" alt="Brasão do Governo do Estado de Mato Grosso" width="76" />
+</p>
 
-## Development server
+Aplicação **Single Page Application (SPA)** do sistema **e-Patrimônio** para gestão patrimonial pública municipal e estadual, aderente às normas **NBC TSP 07**, **MCASP / PCASP** e prestação de contas plugável a Tribunais de Contas (**APLIC / TCE-MT** e padrão **NACIONAL_MCASP**).
 
-To start a local development server, run:
+O Front-End preserva a agilidade e os fluxos produtivos do sistema legado sobre a base visual moderna do template **Xintra** (migrado de forma limpa, sem demos ou dependências obsoletas), personalizado com a **identidade institucional do Governo do Estado de Mato Grosso (MT)** e pronto para operação **Multi-UF**.
 
-```bash
-ng serve
+> Documentação detalhada do plano de execução em [`docs/PLANO_FRONTEND.md`](docs/PLANO_FRONTEND.md).
+
+---
+
+## Sumário
+
+1. [Arquitetura e Fluxo de Integração](#arquitetura-e-fluxo-de-integração)
+2. [Stack Tecnológica e Dependências](#stack-tecnológica-e-dependências)
+3. [Padrões de Engenharia (Angular Moderno)](#padrões-de-engenharia-angular-moderno)
+4. [Estrutura de Diretórios](#estrutura-de-diretórios)
+5. [Identidade Visual Institucional (Governo de MT)](#identidade-visual-institucional-governo-de-mt)
+6. [Segurança, Autenticação JWT, RBAC e Contratos da API](#segurança-autenticação-jwt-rbac-e-contratos-da-api)
+7. [Pré-requisitos e Configuração (`.env`)](#pré-requisitos-e-configuração-env)
+8. [Como Executar (Desenvolvimento e Docker)](#como-executar-desenvolvimento-e-docker)
+9. [Testes Automatizados e Qualidade](#testes-automatizados-e-qualidade)
+10. [Roadmap e Status das Fases](#roadmap-e-status-das-fases)
+
+---
+
+## Arquitetura e Fluxo de Integração
+
+O Front-End segue uma arquitetura **Feature-Based** desacoplada, consumindo exclusivamente a API RESTful Nível 3 (**HAL/HATEOAS**) do Back-End **Spring Boot 4.x / Java 25** via proxy reverso (`/api/v1`).
+
+```mermaid
+flowchart LR
+    User["Usuário (Navegador)"] --> SPA["e-Patrimônio SPA<br/>Angular 22 (Zoneless + Signals)"]
+
+    subgraph Frontend["Camadas do Front-End"]
+        SPA --> Layout["Shell Xintra MT<br/>MainLayout / AuthLayout"]
+        SPA --> Features["Features Lazy-Loaded<br/>Auth, Dashboard, Patrimônio, Catálogo, TCE"]
+        Features --> CoreHTTP["Core HTTP Pipeline<br/>jwtInterceptor -> refreshTokenInterceptor -> problemDetailInterceptor"]
+    end
+
+    CoreHTTP --> Proxy["Dev Proxy (proxy.conf.json)<br/>ou Nginx Alpine (Docker)"]
+    Proxy --> API["Back-End e-Patrimônio API<br/>Spring Boot 4.x / Java 25 (:8080)"]
+
+    subgraph BackendInfra["Infraestrutura Back-End"]
+        API --> PG["PostgreSQL + PostGIS<br/>(SRID 4326)"]
+        API --> Redis["Redis 7.4<br/>(Cache, Rate Limit, Blacklist)"]
+        API --> Mongo["MongoDB 8.0<br/>(Auditoria)"]
+        API --> Vault["HashiCorp Vault<br/>(Segredos)"]
+    end
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+---
 
-## Code scaffolding
+## Stack Tecnológica e Dependências
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+| Categoria | Tecnologia | Versão | Função no Projeto |
+| :--- | :--- | :--- | :--- |
+| **Framework SPA** | Angular (`@angular/core`, `@angular/cli`) | `22.3.x` | SPA moderna **Zoneless**, 100% Standalone Components, Signals e Lazy Loading. |
+| **Linguagem** | TypeScript | `~6.0.2` | Tipagem estrita (`strict: true`, `strictInjectionParameters`, `strictInputAccessModifiers`). |
+| **Runtime / Build** | Node.js / `@angular/build` (esbuild) | `v24.15.0+` | Compilação ultrarrápida, code splitting por feature e bundling otimizado. |
+| **UI & Layout** | Bootstrap + `@ng-bootstrap/ng-bootstrap` + Xintra SCSS | `5.3.9` / `21.0.0` | Layout responsivo institucional, modais, offcanvas, dropdowns, abas e tooltips sem jQuery. |
+| **Ícones** | RemixIcons, Bootstrap Icons, Tabler Icons, Feather | Assets locais | Conjunto enxuto migrado do Xintra sem fontes/demos supérfluas. |
+| **Mapas / GIS** | Leaflet (`leaflet` + `@types/leaflet`) | `1.9.4` | Georreferenciamento nativo (SRID 4326 / WGS 84) para Locais, Bens e rotas de Transferência. |
+| **Gráficos** | ApexCharts (`apexcharts`) | `8.10.2` | Indicadores do Dashboard, curvas de depreciação (simulado × apurado) e inventário. |
+| **Diálogos** | SweetAlert2 (`sweetalert2`) + Toasts próprios | `11.26.42` | Confirmações de operações críticas (baixa, encerramento de inventário/termo, recusa) e feedback RFC 9457. |
+| **Reatividade HTTP** | RxJS | `~7.8.0` | Fluxos assíncronos HTTP, deduplicação concorrente de refresh token e debounce de pesquisas. |
+| **Testes Unitários** | Vitest + jsdom (`@angular/build:unit-test`) | `5.x` / `31.x` | Execução rápida de testes de services, interceptors, guards, helpers HAL e componentes. |
+| **Containerização** | Docker Multi-Stage + Nginx Alpine | Node `24.15.0-alpine` / Nginx Alpine | Build reproduzível, entrega estática com SPA fallback (`try_files`) e proxy `/api/`. |
 
-```bash
-ng generate component component-name
+---
+
+## Padrões de Engenharia (Angular Moderno)
+
+Este projeto adota rigorosamente as convenções do Angular moderno e os guardrails definidos em [`docs/PLANO_FRONTEND.md`](docs/PLANO_FRONTEND.md):
+
+- **Sem downgrade de framework:** mantido sempre na linha **Angular 22.3+** (compatível com Node `>=24.15.0`). Bibliotecas antigas do template original (`@angular/fire`, wrappers legados de Leaflet/Editor, componentes de demo) foram eliminadas.
+- **Zoneless + `OnPush`:** aplicação configurada sem `zone.js`, com `ChangeDetectionStrategy.OnPush` nos componentes e estado reativo via **Signals** (`signal`, `computed`, `effect`, `input()`, `output()`).
+- **100% Standalone Components:** nenhum `NgModule` criado para telas, layouts ou diretivas.
+- **Control Flow Nativo & Lazy Loading:** uso exclusivo de `@if`, `@for`, `@switch` e carregamento sob demanda (`loadComponent`) em todas as rotas de features.
+- **Functional APIs:** `provideHttpClient(withInterceptors([...]))`, `CanActivateFn`, `provideAppInitializer(...)` e injeção via `inject()`.
+- **Reactive Forms Tipados:** `NonNullableFormBuilder` espelhando as regras de Bean Validation do Back-End.
+- **Regras de Domínio Críticas:**
+  - Nunca enviar `usuarioId` manualmente em payloads autenticados (autoria extraída do JWT pelo Back-End).
+  - Nunca oferecer exclusão física (`DELETE`) para bens patrimoniais tombados — utilizar exclusivamente o fluxo formal de **Baixa Patrimonial**.
+  - Enviar sempre `version` em operações de atualização/exclusão para controle de concorrência otimista (`409 Conflict`).
+
+---
+
+## Estrutura de Diretórios
+
+```text
+e-patrimonio/
+├── docs/
+│   ├── PLANO_FRONTEND.md               # Roadmap completo (Fases 0 a 8) e checklist de aceite
+│   └── brasao.png                      # Brasão oficial do Governo do Estado de Mato Grosso
+├── public/
+│   ├── env.js                          # Configuração injetável em runtime (window.__EPATRIMONIO_CONFIG__)
+│   └── assets/
+│       ├── css/                        # Estilos compilados do Xintra + icons.css enxuto
+│       ├── icon-fonts/                 # RemixIcons, Bootstrap Icons, Tabler Icons, Feather
+│       └── images/
+│           ├── brand-logos/brasao-mt.png
+│           └── menu-bg-images/
+├── src/
+│   ├── environments/                   # environment.model.ts, environment.ts, environment.development.ts
+│   ├── styles/
+│   │   └── _theme-mt.scss              # Sobrescrita das CSS Custom Properties com paleta oficial MT
+│   ├── styles.scss                     # Estilos globais, lockup do brasão e regras @media print
+│   └── app/
+│       ├── core/
+│       │   ├── auth/                   # AuthService (Signals), TokenStorageService, authGuard, guestGuard, permissionGuard
+│       │   ├── config/                 # InjectionToken API_URL
+│       │   ├── http/                   # hal.model.ts, problem-detail.model.ts, jwtInterceptor, refreshTokenInterceptor, problemDetailInterceptor
+│       │   └── services/               # LayoutStateService (Signals), NavigationService (Menu Dinâmico), ToastService
+│       ├── layout/                     # Shell Xintra Standalone: MainLayout, AuthenticationLayout, Header, Sidebar, Footer, Switcher, TapToTop
+│       ├── shared/
+│       │   ├── components/             # ToastContainer, ModulePlaceholder (+ Design System na Fase 3)
+│       │   └── directives/             # HasPermissionDirective (*appHasPermission)
+│       ├── features/
+│       │   ├── auth/                   # Login, Meu Cadastro / Alterar Senha / Permissões, Erro 403 e 404
+│       │   └── dashboard/              # Painel gerencial principal
+│       ├── app.config.ts               # Providers globais (Router, HttpClient + Interceptors, AppInitializer, LOCALE_ID pt-BR)
+│       └── app.routes.ts               # Rotas protegidas com authGuard + permissionGuard e Lazy Loading
+├── .env / .env.example                 # Variáveis de ambiente locais e para Docker Compose
+├── proxy.conf.json                     # Proxy local /api -> http://localhost:8080
+├── Dockerfile                          # Build multi-stage Node 24.15 Alpine -> Nginx Alpine
+├── docker-compose.yml                  # Orquestração do container Front-End
+└── nginx.conf                          # SPA fallback + proxy reverso /api/
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+---
 
-```bash
-ng generate --help
+## Identidade Visual Institucional (Governo de MT)
+
+A paleta padrão roxa/neon do template Xintra foi integralmente substituída em [`src/styles/_theme-mt.scss`](src/styles/_theme-mt.scss) por **CSS Custom Properties** baseadas no manual de identidade do Governo do Estado de Mato Grosso, com contraste mínimo **WCAG 2.1 AA** e preparação para personalização por `Ente` (Multi-UF):
+
+| Papel Visual | Cor Institucional | Hex | Variável CSS |
+| :--- | :--- | :--- | :--- |
+| **Primária** | Azul Institucional MT | `#1B3281` | `--primary-rgb: 27, 50, 129` |
+| **Secundária / Sucesso** | Verde Mato Grosso | `#008B47` | `--secondary-rgb: 0, 139, 71` / `--success-rgb: 0, 139, 71` |
+| **Destaque / Alerta** | Amarelo / Dourado MT | `#F2C200` | `--warning-rgb: 242, 194, 0` *(sempre com texto `#231F20`)* |
+| **Texto Principal** | Grafite Institucional | `#231F20` | `--default-text-color: #231f20` |
+| **Superfícies** | Branco / Cinza Claro | `#FFFFFF` / `#F4F6FA` | `--body-bg-rgb: 244, 246, 250` |
+| **Erro / Crítico** | Vermelho Semântico | `#C62828` | `--danger-rgb: 198, 40, 40` |
+
+O **Brasão Oficial de Mato Grosso** ([`public/assets/images/brand-logos/brasao-mt.png`](public/assets/images/brand-logos/brasao-mt.png)) é exibido na barra lateral, cabeçalho responsivo, tela de login, favicon e cabeçalhos de impressão.
+
+---
+
+## Segurança, Autenticação JWT, RBAC e Contratos da API
+
+### 1. Fluxo de Autenticação e Rotação de Refresh Token
+- **Login (`POST /api/v1/auth/login`):** recebe CPF (máscara visual `000.000.000-00` convertida para 11 dígitos) e senha; persiste `accessToken` (JWT 15 min) e `refreshToken` (7 dias, uso único) via `TokenStorageService`.
+- **Inicialização (`provideAppInitializer`):** ao recarregar a página, restaura a sessão, renova o `accessToken` expirado automaticamente se houver `refreshToken` válido e carrega perfil (`GET /api/v1/accounts/{id}`) + matriz de permissões (`GET /api/v1/accounts/{id}/permissoes`).
+- **Renovação Concorrente (`refreshTokenInterceptor`):** ao interceptar `401 Unauthorized`, deduplica requisições simultâneas por meio de um fluxo compartilhado (`shareReplay(1)`), garantindo que o `refreshToken` de uso único nunca seja reutilizado em paralelo.
+- **Logout (`POST /api/v1/auth/logout`):** revoga o refresh token no Back-End, limpa o estado local em Signals e redireciona para `/auth/login`.
+
+### 2. Controle de Acesso Granular (RBAC)
+O controle de rotas (`permissionGuard`), visibilidade do menu (`NavigationService`) e botões de ação (`*appHasPermission`) reflete diretamente os recursos cadastrados no Back-End (`auth_recurso` + `auth_permissao`):
+
+| Recurso (`auth_recurso.nome`) | Domínio Protegido | Operações Suportadas |
+| :--- | :--- | :--- |
+| `patrimonio` | Bens Patrimoniais, Transferências, Termos, Depreciação, Baixas, Inventário, Relatórios, Entes e Unidades Gestoras | `CREATE`/`inserir`, `READ`/`consultar`, `UPDATE`/`alterar`, `DELETE`/`excluir` |
+| `catalogo` | Grupos, Subgrupos, Materiais, Marcas, Modelos, Fornecedores, Secretarias, Setores e Locais | `CREATE`, `READ`, `UPDATE`, `DELETE` |
+| `integracao_tce` | Prestação de Contas (NACIONAL_MCASP / APLIC TCE-MT) | `CREATE`, `READ`, `UPDATE`, `DELETE` |
+| `accounts` | Gestão de Usuários e Dados Cadastrais | `CREATE`, `READ`, `UPDATE`, `DELETE` |
+| `roles` | Perfis de Acesso (Roles) | `CREATE`, `READ`, `UPDATE`, `DELETE` |
+| `recursos` | Recursos Protegidos do Sistema | `CREATE`, `READ`, `UPDATE`, `DELETE` |
+| `permissoes` | Matriz de Permissões por Usuário × Recurso | `CREATE`, `READ`, `UPDATE`, `DELETE` |
+
+Exemplo de uso da diretiva em templates:
+```html
+<button *appHasPermission="'patrimonio:CREATE'" class="btn btn-primary">
+  Novo Bem Patrimonial
+</button>
 ```
 
-## Building
+### 3. HATEOAS (HAL) e Erros RFC 9457 (`ProblemDetail`)
+- **HAL (`src/app/core/http/hal.model.ts`):** `extractHalList<T>(response)` abstrai `_embedded.<lista>` e `getHalHref(resource, rel)` navega em `_links`.
+- **RFC 9457 (`src/app/core/http/problem-detail.interceptor.ts`):**
+  - `401` → renovação automática única via `refreshTokenInterceptor`; se falhar, redireciona para `/auth/login` preservando `returnUrl`.
+  - `403` → toast de aviso sem encerrar a sessão do usuário.
+  - `404` → feedback amigável de registro não encontrado.
+  - `409` → tratamento de `conflito-versao` (concorrência otimista) com ação para recarregar os dados mais recentes.
+  - `422` → interpretação automática de `campos` (Bean Validation) e `criticas` (pré-validação TCE).
+  - `429` → leitura do cabeçalho `Retry-After` com aviso e contagem regressiva no login.
 
-To build the project run:
+---
 
-```bash
-ng build
+## Pré-requisitos e Configuração (`.env`)
+
+- **Node.js:** `v24.15.0` ou superior (ou `^22.22.3` / `>=26.0.0`, requisito oficial do Angular CLI 22)
+- **npm:** `11.x`
+- **Back-End e-Patrimônio:** em execução na porta `8080` (`http://localhost:8080/swagger-ui/index.html`)
+- **Docker Desktop** *(opcional, para execução containerizada)*
+
+Crie ou ajuste o arquivo `.env` a partir do modelo [`.env.example`](.env.example):
+
+```env
+APP_NAME=e-Patrimônio
+INSTITUTIONAL_NAME=Governo do Estado de Mato Grosso
+DEFAULT_UF=MT
+
+FRONTEND_PORT=4200
+API_URL=/api/v1
+API_PROXY_TARGET=http://localhost:8080
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+> O arquivo `.env` está listado no `.gitignore` para evitar versionamento acidental de configurações locais.
 
-## Running unit tests
+---
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Como Executar (Desenvolvimento e Docker)
 
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
+### Desenvolvimento Local
 
 ```bash
-ng e2e
+# 1. Instalar dependências
+npm install
+
+# 2. Subir o servidor de desenvolvimento com proxy automático (/api -> http://localhost:8080)
+npm start
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Acesse: **http://localhost:4200**
 
-## Additional Resources
+- **Credenciais iniciais de desenvolvimento (seed do Back-End):**
+  - **CPF:** `00000000000` (`000.000.000-00`)
+  - **Senha:** `password`
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+### Build de Produção
+
+```bash
+npm run build
+```
+
+Os artefatos otimizados são gerados em `dist/e-patrimonio/browser`.
+
+### Execução com Docker Compose
+
+```bash
+docker compose up --build -d
+```
+
+- O `Dockerfile` executa o build multi-stage em `node:24.15.0-alpine` e publica os arquivos estáticos em `nginx:alpine`.
+- O `nginx.conf` realiza o fallback da SPA (`try_files $uri $uri/ /index.html`) e encaminha `/api/` para o serviço `backend:8080`.
+- A porta exposta no host é configurada por `FRONTEND_PORT` no `.env` (padrão: `4200`).
+
+---
+
+## Testes Automatizados e Qualidade
+
+O projeto utiliza **Vitest 5** com **jsdom** integrado ao builder oficial do Angular 22 (`@angular/build:unit-test`):
+
+```bash
+# Modo watch (desenvolvimento)
+npm test
+
+# Execução única (CI / validação)
+npx ng test --watch=false
+```
+
+### Cobertura Atual (17 testes / 6 suítes passando)
+- `src/app/app.spec.ts` — bootstrap da aplicação
+- `src/app/core/services/layout-state.service.spec.ts` — tema institucional MT, alternância claro/escuro e reset
+- `src/app/core/http/hal.model.spec.ts` — extração HAL (`_embedded`/`_links`) e parser RFC 9457 (`campos`, `409`, `429 Retry-After`)
+- `src/app/core/auth/auth.service.spec.ts` — login com normalização de CPF, carregamento de perfil/permissões, deduplicação de refresh concorrente e logout
+- `src/app/core/http/interceptors.spec.ts` — `jwtInterceptor`, `refreshTokenInterceptor` (retry `401` e preservação de sessão em `403`) e `problemDetailInterceptor`
+- `src/app/core/auth/guards.spec.ts` — `authGuard` (`returnUrl`) e `permissionGuard` (redirecionamento `/erro/403`)
+
+---
+
+## Roadmap e Status das Fases
+
+| Fase | Escopo | Status |
+| :--- | :--- | :--- |
+| **Fase 0** | Diagnóstico do ambiente, validação OpenAPI (`58` endpoints / `96` schemas) e referências | Concluída |
+| **Fase 1** | Bootstrap Angular 22.3+, Shell Xintra Standalone + Signals, paleta Governo MT e Brasão oficial | Concluída |
+| **Fase 2** | Core HTTP (HAL + RFC 9457), Autenticação JWT/Refresh, RBAC (`Guards` + `*appHasPermission`), Login real, Meu Cadastro/Senha, páginas 403/404 e `.env` | Concluída |
+| **Fase 3** | Design System compartilhado (`PageHeader`, `DataTable`, `LookupField`/`LookupModal`, `MapPicker`/`MapViewer` Leaflet, máscaras/pipes/validadores BR) | Próxima |
+| **Fase 4** | Cadastros Base: Identidade & Matriz de Permissões, Organização Pública (Multi-UF + Mapa em Locais) e Catálogos Auxiliares | Planejada |
+| **Fase 5** | Núcleo de Patrimônio: Bens (Ficha em Abas), Transferências (Mapa + Aceite/Recusa), Termos, Depreciação (ApexCharts) e Baixa Patrimonial | Planejada |
+| **Fase 6** | Inventário Físico-Financeiro Anual, Dashboard Gerencial com dados reais e Central de Relatórios | Planejada |
+| **Fase 7** | Prestação de Contas TCE (`NACIONAL_MCASP` + `APLIC TCE-MT`: pré-validação, download XML/ZIP, XSD e protocolo) | Planejada |
+| **Fase 8** | Revisão final de performance, acessibilidade, testes E2E e entrega Docker | Planejada |
