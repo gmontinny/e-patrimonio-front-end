@@ -162,6 +162,43 @@
   }
 }
 
+/* Cabeçalhos de modais, cards e blocos escuros sempre com texto/título branco */
+.modal-header.bg-primary,
+.modal-header.bg-secondary,
+.modal-header.bg-success,
+.modal-header.bg-danger,
+.card-header.bg-primary,
+.card-header.bg-secondary,
+.card-header.bg-success,
+.card-header.bg-danger,
+.bg-primary.text-white,
+.bg-success.text-white,
+.bg-danger.text-white {
+  color: #ffffff !important;
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  .h1,
+  .h2,
+  .h3,
+  .h4,
+  .h5,
+  .h6,
+  .modal-title,
+  .card-title {
+    color: #ffffff !important;
+  }
+
+  .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+    opacity: 0.9;
+  }
+}
+
 /* Contraste WCAG AA em alertas e badges amarelos (#F2C200) */
 .bg-warning,
 .badge.bg-warning,

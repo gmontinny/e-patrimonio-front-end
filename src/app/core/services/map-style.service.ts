@@ -37,6 +37,11 @@ export class MapStyleService {
   }
 
   ensurePmtilesProtocol(): void {
+    const workerUrl = this.toAbsoluteUrl('/assets/map/maplibre-gl-worker.js');
+    if (workerUrl) {
+      maplibregl.setWorkerUrl(workerUrl);
+    }
+
     if (MapStyleService.pmtilesRegistered) {
       return;
     }

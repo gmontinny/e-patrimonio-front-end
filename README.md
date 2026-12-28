@@ -261,7 +261,7 @@ npm test
 npx ng test --watch=false
 ```
 
-### Cobertura Atual (33 testes / 14 suítes passando)
+### Cobertura Atual (36 testes / 15 suítes passando)
 - `src/app/app.spec.ts` — bootstrap da aplicação
 - `src/app/core/services/layout-state.service.spec.ts` — tema institucional MT, alternância claro/escuro e reset
 - `src/app/core/services/map-style.service.spec.ts` — detecção do servidor vetorial local MT (`Martin`), fallback OpenFreeMap e resolução absoluta de URLs para o Web Worker
@@ -276,6 +276,7 @@ npx ng test --watch=false
 - `src/app/features/identidade/identidade.service.spec.ts` — normalização de CPF, controle de `version` em exclusão de roles e permissões
 - `src/app/features/organizacao/organizacao.service.spec.ts` — normalização de CNPJ/UF em Entes e `PATCH /coordenada` em Locais
 - `src/app/features/catalogo/catalogo.service.spec.ts` — normalização de CNPJ em Fornecedores e extração HAL de Catálogos
+- `src/app/features/patrimonio/patrimonio.service.spec.ts` — cadastro/edição de bens sem `usuarioId`, aceite/recusa de transferência com `version`, depreciação e baixa patrimonial
 
 ---
 
@@ -288,7 +289,7 @@ npx ng test --watch=false
 | **Fase 2** | Core HTTP (HAL + RFC 9457), Autenticação JWT/Refresh, RBAC (`Guards` + `*appHasPermission`), Login real, Meu Cadastro/Senha, páginas 403/404 e `.env` | Concluída |
 | **Fase 3** | Design System compartilhado (`PageHeader`, `DataTable`, `LookupField`/`LookupModal`, `MapPicker`/`MapViewer` vetorial **MapLibre GL JS**, serviço vetorial **OpenStreetMap MT** no Docker Compose, máscaras/pipes/validadores BR) | Concluída |
 | **Fase 4** | Cadastros Base: Identidade & Matriz de Permissões, Organização Pública (Multi-UF + Mapa em Locais) e Catálogos Auxiliares | Concluída |
-| **Fase 5** | Núcleo de Patrimônio: Bens (Ficha em Abas), Transferências (Mapa + Aceite/Recusa), Termos, Depreciação (ApexCharts) e Baixa Patrimonial | Próxima |
-| **Fase 6** | Inventário Físico-Financeiro Anual, Dashboard Gerencial com dados reais e Central de Relatórios | Planejada |
+| **Fase 5** | Núcleo de Patrimônio: Bens (Ficha em Abas), Transferências (Mapa + Aceite/Recusa), Termos, Depreciação (ApexCharts) e Baixa Patrimonial | Concluída |
+| **Fase 6** | Inventário Físico-Financeiro Anual, Dashboard Gerencial com dados reais e Central de Relatórios | Próxima |
 | **Fase 7** | Prestação de Contas TCE (`NACIONAL_MCASP` + `APLIC TCE-MT`: pré-validação, download XML/ZIP, XSD e protocolo) | Planejada |
 | **Fase 8** | Revisão final de performance, acessibilidade, testes E2E e entrega Docker | Planejada |

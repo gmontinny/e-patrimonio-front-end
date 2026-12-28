@@ -83,17 +83,33 @@ export const routes: Routes = [
         path: 'patrimonio/bens',
         canActivate: [permissionGuard],
         title: 'Bens Patrimoniais — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Bens Patrimoniais', phase: 'Fase 5', permission: 'patrimonio:READ' },
+        loadComponent: () =>
+          import('./features/patrimonio/bens/bens-list.component').then((m) => m.BensListComponent),
+        data: { permission: 'patrimonio:READ' },
+      },
+      {
+        path: 'patrimonio/bens/:id',
+        canActivate: [permissionGuard],
+        title: 'Ficha do Bem — e-Patrimônio',
+        loadComponent: () =>
+          import('./features/patrimonio/bens/bem-detalhe.component').then(
+            (m) => m.BemDetalheComponent,
+          ),
+        data: { permission: 'patrimonio:READ' },
       },
       {
         path: 'patrimonio/transferencias',
         canActivate: [permissionGuard],
         title: 'Transferências — e-Patrimônio',
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./features/patrimonio/ciclo-vida/ciclo-vida-hub.component').then(
+            (m) => m.CicloVidaHubComponent,
+          ),
         data: {
           title: 'Transferências Patrimoniais',
-          phase: 'Fase 5',
+          subtitle: 'Selecione um bem para movimentar entre locais, acompanhar rota no mapa e registrar aceite/recusa',
+          targetTab: 'transferencias',
+          actionLabel: 'Gerenciar Transferências',
           permission: 'patrimonio:READ',
         },
       },
@@ -101,10 +117,15 @@ export const routes: Routes = [
         path: 'patrimonio/termos',
         canActivate: [permissionGuard],
         title: 'Termos de Responsabilidade — e-Patrimônio',
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./features/patrimonio/ciclo-vida/ciclo-vida-hub.component').then(
+            (m) => m.CicloVidaHubComponent,
+          ),
         data: {
           title: 'Termos de Responsabilidade',
-          phase: 'Fase 5',
+          subtitle: 'Selecione um bem para emitir, encerrar ou imprimir o Termo de Guarda e Responsabilidade',
+          targetTab: 'termos',
+          actionLabel: 'Gerenciar Termos',
           permission: 'patrimonio:READ',
         },
       },
@@ -112,10 +133,15 @@ export const routes: Routes = [
         path: 'patrimonio/depreciacao',
         canActivate: [permissionGuard],
         title: 'Depreciação Patrimonial — e-Patrimônio',
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./features/patrimonio/ciclo-vida/ciclo-vida-hub.component').then(
+            (m) => m.CicloVidaHubComponent,
+          ),
         data: {
-          title: 'Depreciação Patrimonial',
-          phase: 'Fase 5',
+          title: 'Depreciação Patrimonial (NBC TSP 07)',
+          subtitle: 'Selecione um bem para configurar parâmetros, visualizar curva simulada × apurada e lançar competências',
+          targetTab: 'depreciacao',
+          actionLabel: 'Gerenciar Depreciação',
           permission: 'patrimonio:READ',
         },
       },
@@ -123,8 +149,17 @@ export const routes: Routes = [
         path: 'patrimonio/baixas',
         canActivate: [permissionGuard],
         title: 'Baixas Patrimoniais — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Baixas Patrimoniais', phase: 'Fase 5', permission: 'patrimonio:READ' },
+        loadComponent: () =>
+          import('./features/patrimonio/ciclo-vida/ciclo-vida-hub.component').then(
+            (m) => m.CicloVidaHubComponent,
+          ),
+        data: {
+          title: 'Baixas Patrimoniais',
+          subtitle: 'Selecione um bem para consultar ou formalizar a baixa patrimonial com processo e laudo',
+          targetTab: 'baixa',
+          actionLabel: 'Gerenciar Baixa',
+          permission: 'patrimonio:READ',
+        },
       },
 
       // ---- Fase 6 e 7: Inventário, Relatórios e TCE ----

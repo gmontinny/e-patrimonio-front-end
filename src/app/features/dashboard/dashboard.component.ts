@@ -55,8 +55,8 @@ interface KpiSummaryCard {
       <div class="col-xl-8">
         <div class="card custom-card mb-0">
           <div class="card-header justify-content-between">
-            <div class="card-title">Sessão Autenticada & Design System (Fase 3 Ativa)</div>
-            <span class="badge bg-success">JWT + RBAC + MapLibre Vetorial</span>
+            <div class="card-title">Núcleo Patrimonial & Cadastros Base (Fase 5 Ativa)</div>
+            <span class="badge bg-success">Ciclo de Vida Completo Ativo</span>
           </div>
           <div class="card-body">
             <p class="text-muted mb-3">
@@ -64,38 +64,38 @@ interface KpiSummaryCard {
               @if (roleLabel()) {
                 (<span class="text-primary fw-medium">{{ roleLabel() }}</span>)
               }
-              com <strong>{{ permissions().length }}</strong> recursos RBAC carregados, biblioteca de
-              componentes compartilhados pronta e georreferenciamento vetorial gratuito via
-              <strong>MapLibre GL JS</strong> + base OpenStreetMap do Estado de Mato Grosso em Docker.
+              com <strong>{{ permissions().length }}</strong> recursos RBAC carregados, cadastros base e
+              todo o <strong>Ciclo de Vida do Bem Patrimonial</strong> (Tombamento, Mapa Vetorial,
+              Transferências, Termos Imprimíveis, Depreciação ApexCharts e Baixa) operacionais.
             </p>
             <div class="row g-2">
               <div class="col-md-4">
                 <div class="p-3 rounded border bg-light-subtle">
                   <div class="fw-semibold fs-13 text-primary mb-1">
-                    <i class="ri-building-2-line me-1" aria-hidden="true"></i> Próxima: Fase 4
+                    <i class="ri-clipboard-line me-1" aria-hidden="true"></i> Próxima: Fase 6
                   </div>
                   <div class="fs-12 text-muted">
-                    CRUDs de Identidade/Permissões, Organização (Locais com Mapa Vetorial) e Catálogos.
+                    Inventário Físico-Financeiro Anual, Dashboard gerencial com KPIs/gráficos reais e Central de Relatórios.
                   </div>
                 </div>
               </div>
               <div class="col-md-4">
                 <div class="p-3 rounded border bg-light-subtle">
                   <div class="fw-semibold fs-13 text-success mb-1">
-                    <i class="ri-map-pin-2-line me-1" aria-hidden="true"></i> MapLibre GL JS (Vetorial)
+                    <i class="ri-archive-2-line me-1" aria-hidden="true"></i> Ficha em 6 Abas (Ativa)
                   </div>
                   <div class="fs-12 text-muted">
-                    Tiles vetoriais OpenStreetMap MT (Martin/Docker) + fallback gratuito OpenFreeMap (SRID 4326).
+                    Acesse <strong>Bens Patrimoniais</strong> para tombar bens e operar transferências, termos, depreciação e baixa.
                   </div>
                 </div>
               </div>
               <div class="col-md-4">
                 <div class="p-3 rounded border bg-light-subtle">
                   <div class="fw-semibold fs-13 text-dark mb-1">
-                    <i class="ri-government-line me-1" aria-hidden="true"></i> Padrão TCE / MCASP
+                    <i class="ri-map-pin-2-line me-1" aria-hidden="true"></i> MapLibre GL JS Vetorial
                   </div>
                   <div class="fs-12 text-muted">
-                    Estrutura pronta para depreciação NBC TSP 07, inventário anual e APLIC TCE-MT.
+                    Georreferenciamento em Locais, Ficha do Bem e rotas Origem → Destino nas Transferências.
                   </div>
                 </div>
               </div>
