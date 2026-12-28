@@ -10,6 +10,8 @@ export interface MapMarkerItem {
   readonly title: string;
   readonly subtitle?: string;
   readonly color?: string;
+  /** Quantidade agregada representada por este ponto (ex.: nº de bens no local). Padrão: 1. */
+  readonly count?: number;
 }
 
 export interface MapRouteSegment {

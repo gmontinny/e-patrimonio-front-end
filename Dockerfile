@@ -17,5 +17,7 @@ ENV NGINX_ENVSUBST_FILTER=^API_UPSTREAM$
 
 COPY --from=build /app/dist/e-patrimonio/browser /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/templates/default.conf.template
+COPY docker/40-epatrimonio-env.sh /docker-entrypoint.d/40-epatrimonio-env.sh
+RUN sed -i 's/\r$//' /docker-entrypoint.d/40-epatrimonio-env.sh && chmod +x /docker-entrypoint.d/40-epatrimonio-env.sh
 
 EXPOSE 80

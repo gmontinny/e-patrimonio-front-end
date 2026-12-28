@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { finalize, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -92,7 +92,7 @@ import { PatrimonioService } from '../patrimonio.service';
       (rowClick)="openDetail($event)"
       (actionClick)="onAction($event)"
     >
-      <div table-filters class="d-flex align-items-center gap-2">
+      <div table-filters class="d-flex align-items-center flex-wrap gap-2">
         <select
           class="form-select form-select-sm"
           style="width: auto"
@@ -104,6 +104,19 @@ import { PatrimonioService } from '../patrimonio.service';
           <option value="ATIVO">Ativos</option>
           <option value="INATIVO">Inativos</option>
           <option value="BAIXADO">Baixados</option>
+        </select>
+
+        <select
+          class="form-select form-select-sm"
+          style="width: auto; max-width: 240px"
+          aria-label="Filtrar por local"
+          [value]="localFilterId() ?? ''"
+          (change)="onLocalFilter($event)"
+        >
+          <option value="">Todos os locais</option>
+          @for (loc of locais(); track loc.id) {
+            <option [value]="loc.id">{{ loc.descricao }}</option>
+          }
         </select>
       </div>
     </app-data-table>
@@ -309,6 +322,7 @@ export class BensListComponent implements OnInit {
   private readonly modalService = inject(NgbModal);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   private readonly statusTpl = viewChild<TemplateRef<{ $implicit: BemItem }>>('statusTpl');
   private readonly createModal = viewChild<TemplateRef<unknown>>('createModal');
@@ -326,6 +340,7 @@ export class BensListComponent implements OnInit {
   protected readonly selectedMarcaId = signal<number | null>(null);
   protected readonly selectedSetorId = signal<number | null>(null);
   protected readonly statusFilter = signal<'TODOS' | 'ATIVO' | 'INATIVO' | 'BAIXADO'>('TODOS');
+  protected readonly localFilterId = signal<number | null>(null);
 
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
@@ -337,7 +352,13 @@ export class BensListComponent implements OnInit {
 
   protected readonly filteredBens = computed(() => {
     const filter = this.statusFilter();
-    const list = this.bens();
+    const locId = this.localFilterId();
+    let list = this.bens();
+
+    if (locId) {
+      list = list.filter((b) => b.localId === locId);
+    }
+
     if (filter === 'TODOS') {
       return list;
     }
@@ -424,6 +445,10 @@ export class BensListComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    const localQuery = Number(this.route.snapshot.queryParamMap.get('localId'));
+    if (Number.isFinite(localQuery) && localQuery > 0) {
+      this.localFilterId.set(localQuery);
+    }
     this.loadAll();
   }
 
@@ -464,6 +489,11 @@ export class BensListComponent implements OnInit {
   protected onStatusFilter(event: Event): void {
     const val = (event.target as HTMLSelectElement).value as 'TODOS' | 'ATIVO' | 'INATIVO' | 'BAIXADO';
     this.statusFilter.set(val);
+  }
+
+  protected onLocalFilter(event: Event): void {
+    const val = (event.target as HTMLSelectElement).value;
+    this.localFilterId.set(val ? Number(val) : null);
   }
 
   protected onSubgrupoChange(event: Event): void {

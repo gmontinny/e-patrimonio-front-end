@@ -277,39 +277,74 @@ export class DashboardComponent implements OnInit {
       .slice(0, 8);
   });
 
+  /**
+   * Agrega os bens por Local georreferenciado (evitando sobreposição de dezenas/centenas
+   * de pinos na mesma coordenada) e envia `count` para a clusterização vetorial WebGL.
+   */
   protected readonly mapMarkers = computed<readonly MapMarkerItem[]>(() => {
     const localMap = new Map(this.locais().map((l) => [l.id, l]));
-    const matMap = new Map(this.materiais().map((m) => [m.id, m.descricao]));
-    const markers: MapMarkerItem[] = [];
+    const byLocal = new Map<
+      number,
+      { local: LocalItem; ativos: number; inativos: number; baixados: number; total: number }
+    >();
 
     for (const bem of this.bens()) {
       const loc = localMap.get(bem.localId);
-      const lat = bem.latitude ?? loc?.latitude;
-      const lng = bem.longitude ?? loc?.longitude;
-      if (lat !== null && lat !== undefined && lng !== null && lng !== undefined) {
-        markers.push({
-          id: `bem:${bem.id}`,
-          latitude: Number(lat),
-          longitude: Number(lng),
-          title: `Bem ${bem.id}`,
-          subtitle: `${matMap.get(bem.materialId) ?? 'Material #' + bem.materialId} • ${loc?.descricao ?? 'Local #' + bem.localId}`,
-          color: bem.statusBaixa ? '#c62828' : '#1b3281',
-        });
+      if (
+        !loc ||
+        loc.latitude === null ||
+        loc.latitude === undefined ||
+        loc.longitude === null ||
+        loc.longitude === undefined
+      ) {
+        continue;
       }
+
+      const entry = byLocal.get(loc.id) ?? {
+        local: loc,
+        ativos: 0,
+        inativos: 0,
+        baixados: 0,
+        total: 0,
+      };
+      if (bem.statusBaixa) entry.baixados++;
+      else if (bem.situacao === 'ATIVO') entry.ativos++;
+      else entry.inativos++;
+      entry.total++;
+      byLocal.set(loc.id, entry);
     }
 
-    if (markers.length === 0) {
-      for (const loc of this.locais()) {
-        if (loc.latitude !== null && loc.latitude !== undefined && loc.longitude !== null && loc.longitude !== undefined) {
-          markers.push({
-            id: `local:${loc.id}`,
-            latitude: Number(loc.latitude),
-            longitude: Number(loc.longitude),
-            title: loc.descricao,
-            subtitle: 'Local georreferenciado',
-            color: '#008b47',
-          });
-        }
+    const markers: MapMarkerItem[] = [];
+    for (const entry of byLocal.values()) {
+      markers.push({
+        id: `local-bens:${entry.local.id}`,
+        latitude: Number(entry.local.latitude),
+        longitude: Number(entry.local.longitude),
+        title: `${entry.local.descricao} (${entry.total} bem${entry.total > 1 ? 's' : ''})`,
+        subtitle: `Ativos: ${entry.ativos} • Inativos: ${entry.inativos} • Baixados: ${entry.baixados} — clique para abrir listagem`,
+        color: entry.baixados === entry.total ? '#c62828' : '#1b3281',
+        count: entry.total,
+      });
+    }
+
+    // Também exibe locais georreferenciados sem bens alocados ainda (em verde suave)
+    for (const loc of this.locais()) {
+      if (
+        !byLocal.has(loc.id) &&
+        loc.latitude !== null &&
+        loc.latitude !== undefined &&
+        loc.longitude !== null &&
+        loc.longitude !== undefined
+      ) {
+        markers.push({
+          id: `local:${loc.id}`,
+          latitude: Number(loc.latitude),
+          longitude: Number(loc.longitude),
+          title: loc.descricao,
+          subtitle: 'Local georreferenciado (sem bens alocados)',
+          color: '#008b47',
+          count: 1,
+        });
       }
     }
 
@@ -366,6 +401,10 @@ export class DashboardComponent implements OnInit {
     const idStr = String(marker.id);
     if (idStr.startsWith('bem:')) {
       void this.router.navigate(['/patrimonio/bens', idStr.slice(4)]);
+    } else if (idStr.startsWith('local-bens:')) {
+      void this.router.navigate(['/patrimonio/bens'], {
+        queryParams: { localId: idStr.slice('local-bens:'.length) },
+      });
     }
   }
 

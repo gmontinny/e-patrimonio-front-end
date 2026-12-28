@@ -18,6 +18,12 @@ import { MapMarkerItem, MapRouteSegment } from './map.model';
 const ROUTE_SOURCE_ID = 'transferencia-route-source';
 const ROUTE_LAYER_ID = 'transferencia-route-layer';
 
+const POINTS_SOURCE_ID = 'patrimonio-points-source';
+const CLUSTERS_LAYER_ID = 'patrimonio-clusters-layer';
+const CLUSTER_COUNT_LAYER_ID = 'patrimonio-cluster-count-layer';
+const UNCLUSTERED_LAYER_ID = 'patrimonio-unclustered-layer';
+const UNCLUSTERED_COUNT_LAYER_ID = 'patrimonio-unclustered-count-layer';
+
 @Component({
   selector: 'app-map-viewer',
   standalone: true,
@@ -35,10 +41,17 @@ const ROUTE_LAYER_ID = 'transferencia-route-layer';
   template: `
     <div class="d-flex flex-column gap-2">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span class="badge bg-primary-transparent text-primary fs-11">
-          <i class="ri-map-2-line me-1" aria-hidden="true"></i>
-          {{ sourceLabel() }}
-        </span>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="badge bg-primary-transparent text-primary fs-11">
+            <i class="ri-map-2-line me-1" aria-hidden="true"></i>
+            {{ sourceLabel() }}
+          </span>
+          @if (clustered() && markers().length > 1) {
+            <span class="badge bg-light text-muted border fs-11">
+              <i class="ri-bubble-chart-line me-1" aria-hidden="true"></i> Clusterização WebGL ativa
+            </span>
+          }
+        </div>
         <button
           type="button"
           class="btn btn-light border btn-sm py-1 px-2 fs-12"
@@ -61,6 +74,7 @@ export class MapViewerComponent {
   readonly markers = input<readonly MapMarkerItem[]>([]);
   readonly route = input<MapRouteSegment | null>(null);
   readonly height = input('360px');
+  readonly clustered = input(true);
 
   readonly markerSelected = output<MapMarkerItem>();
 
@@ -68,14 +82,18 @@ export class MapViewerComponent {
 
   private map: maplibregl.Map | null = null;
   private mapLoaded = false;
-  private activeMarkers: maplibregl.Marker[] = [];
+  private activeDomMarkers: maplibregl.Marker[] = [];
+  private activePopup: maplibregl.Popup | null = null;
+  private markerById = new Map<string, MapMarkerItem>();
+  private clusterHandlersBound = false;
 
   constructor() {
     effect(() => {
       const markerList = this.markers();
       const routeSegment = this.route();
+      const useClusters = this.clustered();
       if (this.map && this.mapLoaded) {
-        this.renderOverlays(markerList, routeSegment);
+        this.renderOverlays(markerList, routeSegment, useClusters);
       }
     });
 
@@ -84,7 +102,8 @@ export class MapViewerComponent {
     });
 
     this.destroyRef.onDestroy(() => {
-      this.clearMarkers();
+      this.activePopup?.remove();
+      this.clearDomMarkers();
       this.map?.remove();
       this.map = null;
     });
@@ -141,7 +160,7 @@ export class MapViewerComponent {
 
       this.map.on('load', () => {
         this.mapLoaded = true;
-        this.renderOverlays(this.markers(), this.route());
+        this.renderOverlays(this.markers(), this.route(), this.clustered());
       });
     } catch {
       this.sourceLabel.set('WebGL indisponível neste navegador');
@@ -151,21 +170,31 @@ export class MapViewerComponent {
   private renderOverlays(
     markerList: readonly MapMarkerItem[],
     routeSegment: MapRouteSegment | null,
+    useClusters: boolean,
   ): void {
     if (!this.map) {
       return;
     }
 
-    this.clearMarkers();
+    this.activePopup?.remove();
+    this.clearDomMarkers();
     this.clearRouteLayer();
+    this.clearClusterLayers();
 
-    for (const item of markerList) {
-      this.addMarker(item, item.color ?? '#1b3281');
+    this.markerById = new Map(markerList.map((m) => [String(m.id), m]));
+
+    // Usa camada vetorial GeoJSON clusterizada na GPU quando há múltiplos pontos ou contagem agregada
+    if (useClusters && !routeSegment && markerList.length > 0) {
+      this.renderClusteredGeoJson(markerList);
+    } else {
+      for (const item of markerList) {
+        this.addDomMarker(item, item.color ?? '#1b3281');
+      }
     }
 
     if (routeSegment) {
-      this.addMarker(routeSegment.origin, '#1b3281');
-      this.addMarker(routeSegment.destination, '#008b47');
+      this.addDomMarker(routeSegment.origin, '#1b3281');
+      this.addDomMarker(routeSegment.destination, '#008b47');
 
       this.map.addSource(ROUTE_SOURCE_ID, {
         type: 'geojson',
@@ -201,7 +230,195 @@ export class MapViewerComponent {
     this.fitView();
   }
 
-  private addMarker(item: MapMarkerItem, color: string): void {
+  private renderClusteredGeoJson(markerList: readonly MapMarkerItem[]): void {
+    if (!this.map) {
+      return;
+    }
+
+    const features = markerList.map((item) => ({
+      type: 'Feature' as const,
+      properties: {
+        id: String(item.id),
+        title: item.title,
+        subtitle: item.subtitle ?? '',
+        color: item.color ?? '#1b3281',
+        count: item.count ?? 1,
+      },
+      geometry: {
+        type: 'Point' as const,
+        coordinates: [item.longitude, item.latitude] as [number, number],
+      },
+    }));
+
+    this.map.addSource(POINTS_SOURCE_ID, {
+      type: 'geojson',
+      data: {
+        type: 'FeatureCollection',
+        features,
+      },
+      cluster: true,
+      clusterMaxZoom: 14,
+      clusterRadius: 50,
+      clusterProperties: {
+        sumCount: ['+', ['get', 'count']],
+      },
+    });
+
+    // Círculos de cluster na paleta institucional MT
+    this.map.addLayer({
+      id: CLUSTERS_LAYER_ID,
+      type: 'circle',
+      source: POINTS_SOURCE_ID,
+      filter: ['has', 'point_count'],
+      paint: {
+        'circle-color': [
+          'step',
+          ['coalesce', ['get', 'sumCount'], ['get', 'point_count']],
+          '#1b3281',
+          25,
+          '#008b47',
+          100,
+          '#f2c200',
+        ],
+        'circle-radius': [
+          'step',
+          ['coalesce', ['get', 'sumCount'], ['get', 'point_count']],
+          18,
+          25,
+          23,
+          100,
+          28,
+        ],
+        'circle-stroke-width': 2.5,
+        'circle-stroke-color': '#ffffff',
+      },
+    });
+
+    // Contagem total de bens dentro do cluster
+    this.map.addLayer({
+      id: CLUSTER_COUNT_LAYER_ID,
+      type: 'symbol',
+      source: POINTS_SOURCE_ID,
+      filter: ['has', 'point_count'],
+      layout: {
+        'text-field': ['to-string', ['coalesce', ['get', 'sumCount'], ['get', 'point_count']]],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': 12,
+      },
+      paint: {
+        'text-color': [
+          'step',
+          ['coalesce', ['get', 'sumCount'], ['get', 'point_count']],
+          '#ffffff',
+          100,
+          '#231f20',
+        ],
+      },
+    });
+
+    // Pontos individuais / agregados por Local
+    this.map.addLayer({
+      id: UNCLUSTERED_LAYER_ID,
+      type: 'circle',
+      source: POINTS_SOURCE_ID,
+      filter: ['!', ['has', 'point_count']],
+      paint: {
+        'circle-color': ['get', 'color'],
+        'circle-radius': ['case', ['>', ['get', 'count'], 1], 14, 9],
+        'circle-stroke-width': 2,
+        'circle-stroke-color': '#ffffff',
+      },
+    });
+
+    // Badge numérico quando o ponto representa um Local com múltiplos bens (> 1)
+    this.map.addLayer({
+      id: UNCLUSTERED_COUNT_LAYER_ID,
+      type: 'symbol',
+      source: POINTS_SOURCE_ID,
+      filter: ['all', ['!', ['has', 'point_count']], ['>', ['get', 'count'], 1]],
+      layout: {
+        'text-field': ['to-string', ['get', 'count']],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': 11,
+      },
+      paint: {
+        'text-color': '#ffffff',
+      },
+    });
+
+    if (!this.clusterHandlersBound) {
+      this.bindClusterInteractions();
+      this.clusterHandlersBound = true;
+    }
+  }
+
+  private bindClusterInteractions(): void {
+    if (!this.map) {
+      return;
+    }
+
+    this.map.on('click', CLUSTERS_LAYER_ID, async (event) => {
+      if (!this.map) return;
+      const features = this.map.queryRenderedFeatures(event.point, {
+        layers: [CLUSTERS_LAYER_ID],
+      });
+      const clusterFeature = features[0];
+      const clusterId = clusterFeature?.properties?.['cluster_id'] as number | undefined;
+      if (clusterId === undefined || clusterFeature.geometry.type !== 'Point') {
+        return;
+      }
+
+      const source = this.map.getSource(POINTS_SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
+      if (!source) return;
+
+      try {
+        const zoom = await source.getClusterExpansionZoom(clusterId);
+        const [lng, lat] = clusterFeature.geometry.coordinates;
+        this.map.easeTo({ center: [lng, lat], zoom });
+      } catch {
+        // Ignore expansion errors if cluster disappeared
+      }
+    });
+
+    this.map.on('click', UNCLUSTERED_LAYER_ID, (event) => {
+      if (!this.map) return;
+      const feature = event.features?.[0];
+      if (!feature || feature.geometry.type !== 'Point') {
+        return;
+      }
+
+      const id = String(feature.properties?.['id'] ?? '');
+      const title = String(feature.properties?.['title'] ?? '');
+      const subtitle = String(feature.properties?.['subtitle'] ?? '');
+      const [lng, lat] = feature.geometry.coordinates;
+
+      const popupHtml = subtitle
+        ? `<strong>${this.escapeHtml(title)}</strong><div class="fs-12 text-muted mt-1">${this.escapeHtml(subtitle)}</div>`
+        : `<strong>${this.escapeHtml(title)}</strong>`;
+
+      this.activePopup?.remove();
+      this.activePopup = new maplibregl.Popup({ offset: 14 })
+        .setLngLat([lng, lat])
+        .setHTML(popupHtml)
+        .addTo(this.map);
+
+      const original = this.markerById.get(id);
+      if (original) {
+        this.markerSelected.emit(original);
+      }
+    });
+
+    for (const layerId of [CLUSTERS_LAYER_ID, UNCLUSTERED_LAYER_ID]) {
+      this.map.on('mouseenter', layerId, () => {
+        if (this.map) this.map.getCanvas().style.cursor = 'pointer';
+      });
+      this.map.on('mouseleave', layerId, () => {
+        if (this.map) this.map.getCanvas().style.cursor = '';
+      });
+    }
+  }
+
+  private addDomMarker(item: MapMarkerItem, color: string): void {
     if (!this.map) {
       return;
     }
@@ -216,14 +433,14 @@ export class MapViewerComponent {
       .addTo(this.map);
 
     marker.getElement().addEventListener('click', () => this.markerSelected.emit(item));
-    this.activeMarkers.push(marker);
+    this.activeDomMarkers.push(marker);
   }
 
-  private clearMarkers(): void {
-    for (const m of this.activeMarkers) {
+  private clearDomMarkers(): void {
+    for (const m of this.activeDomMarkers) {
       m.remove();
     }
-    this.activeMarkers = [];
+    this.activeDomMarkers = [];
   }
 
   private clearRouteLayer(): void {
@@ -235,6 +452,25 @@ export class MapViewerComponent {
     }
     if (this.map.getSource(ROUTE_SOURCE_ID)) {
       this.map.removeSource(ROUTE_SOURCE_ID);
+    }
+  }
+
+  private clearClusterLayers(): void {
+    if (!this.map) {
+      return;
+    }
+    for (const layerId of [
+      UNCLUSTERED_COUNT_LAYER_ID,
+      UNCLUSTERED_LAYER_ID,
+      CLUSTER_COUNT_LAYER_ID,
+      CLUSTERS_LAYER_ID,
+    ]) {
+      if (this.map.getLayer(layerId)) {
+        this.map.removeLayer(layerId);
+      }
+    }
+    if (this.map.getSource(POINTS_SOURCE_ID)) {
+      this.map.removeSource(POINTS_SOURCE_ID);
     }
   }
 

@@ -61,7 +61,7 @@ flowchart LR
 | **Runtime / Build** | Node.js / `@angular/build` (esbuild) | `v24.15.0+` | Compilação ultrarrápida, code splitting por feature e bundling otimizado. |
 | **UI & Layout** | Bootstrap + `@ng-bootstrap/ng-bootstrap` + Xintra SCSS | `5.3.9` / `21.0.0` | Layout responsivo institucional, modais, offcanvas, dropdowns, abas e tooltips sem jQuery. |
 | **Ícones** | RemixIcons, Bootstrap Icons, Tabler Icons, Feather | Assets locais | Conjunto enxuto migrado do Xintra sem fontes/demos supérfluas. |
-| **Mapas / GIS (Vetorial)** | MapLibre GL JS (`maplibre-gl` + `pmtiles`) + **Martin (Docker OSM MT)** | `5.x` / `4.x` | Mapas vetoriais 100% gratuitos (WebGL / BSD-3-Clause) com base local OpenStreetMap do Estado de MT no Docker Compose e fallback gratuito OpenFreeMap (SRID 4326 / WGS 84). |
+| **Mapas / GIS (Vetorial)** | MapLibre GL JS (`maplibre-gl` + `pmtiles`) + **Martin (Docker OSM MT)** | `6.x` / `4.x` | Mapas vetoriais 100% gratuitos (WebGL / BSD-3-Clause) com clusterização nativa GeoJSON (`cluster: true`), base local OpenStreetMap do Estado de MT no Docker Compose e fallback gratuito OpenFreeMap (SRID 4326 / WGS 84). |
 | **Gráficos** | ApexCharts (`apexcharts`) | `8.10.2` | Indicadores do Dashboard, curvas de depreciação (simulado × apurado) e inventário. |
 | **Diálogos** | SweetAlert2 (`sweetalert2`) + Toasts próprios | `11.26.42` | Confirmações de operações críticas (baixa, encerramento de inventário/termo, recusa) e feedback RFC 9457. |
 | **Reatividade HTTP** | RxJS | `~7.8.0` | Fluxos assíncronos HTTP, deduplicação concorrente de refresh token e debounce de pesquisas. |
@@ -91,6 +91,8 @@ Este projeto adota rigorosamente as convenções do Angular moderno e diretrizes
 
 ```text
 e-patrimonio/
+├── docker/
+│   └── 40-epatrimonio-env.sh           # Geração em runtime de /usr/share/nginx/html/env.js no container Nginx
 ├── map-data/                           # Volume do serviço vetorial OpenStreetMap MT (Martin)
 ├── scripts/
 │   └── build-mt-vector-tiles.ps1       # Geração gratuita de mato-grosso.pmtiles (Planetiler + Geofabrik)
@@ -99,6 +101,7 @@ e-patrimonio/
 │   └── assets/
 │       ├── css/                        # Estilos compilados do Xintra + icons.css enxuto
 │       ├── icon-fonts/                 # RemixIcons, Bootstrap Icons, Tabler Icons, Feather
+│       ├── map/                        # mt-local-style.json + maplibre-gl-worker.js
 │       └── images/
 │           ├── brand-logos/brasao-mt.png
 │           └── menu-bg-images/
@@ -112,21 +115,31 @@ e-patrimonio/
 │       │   ├── auth/                   # AuthService (Signals), TokenStorageService, authGuard, guestGuard, permissionGuard
 │       │   ├── config/                 # InjectionToken API_URL
 │       │   ├── http/                   # hal.model.ts, problem-detail.model.ts, jwtInterceptor, refreshTokenInterceptor, problemDetailInterceptor
-│       │   └── services/               # LayoutStateService (Signals), NavigationService (Menu Dinâmico), ToastService
+│       │   └── services/               # LayoutStateService, MapStyleService, NavigationService, ToastService
 │       ├── layout/                     # Shell Xintra Standalone: MainLayout, AuthenticationLayout, Header, Sidebar, Footer, Switcher, TapToTop
 │       ├── shared/
-│       │   ├── components/             # ToastContainer, ModulePlaceholder (+ Design System na Fase 3)
-│       │   └── directives/             # HasPermissionDirective (*appHasPermission)
+│       │   ├── components/             # PageHeader, DataTable, LookupField/Modal, MapPicker, MapViewer (WebGL Clustering), StatusBadge, ProblemAlert, ToastContainer
+│       │   ├── directives/             # HasPermissionDirective (*appHasPermission), UppercaseDirective, CpfCnpjMaskDirective
+│       │   ├── pipes/                  # CpfPipe, CnpjPipe, BrlCurrencyPipe, YearMonthPipe
+│       │   ├── services/               # ConfirmDialogService (SweetAlert2)
+│       │   └── validators/             # Validadores BR (CPF, CNPJ, SRID 4326, Valor Residual, YYYY-MM)
 │       ├── features/
 │       │   ├── auth/                   # Login, Meu Cadastro / Alterar Senha / Permissões, Erro 403 e 404
-│       │   └── dashboard/              # Painel gerencial principal
+│       │   ├── dashboard/              # Painel gerencial com KPIs reais, ApexCharts e mapa agregado por Local
+│       │   ├── identidade/             # Usuários, Perfis (Roles), Recursos e Matriz de Permissões
+│       │   ├── organizacao/            # Entes (Multi-UF), Unidades Gestoras, Secretarias, Setores e Locais com Mapa Vetorial
+│       │   ├── catalogo/               # Grupos, Subgrupos, Materiais, Marcas, Modelos e Fornecedores
+│       │   ├── patrimonio/             # Bens (ficha em 6 abas), Transferências, Termos, Depreciação, Baixas e Hub Ciclo de Vida
+│       │   ├── inventario/             # Campanhas anuais, conferência rápida por tombamento/código de barras e divergências
+│       │   ├── relatorios/             # Central de Relatórios (5 relatórios imprimíveis e exportáveis em CSV UTF-8)
+│       │   └── integracao-tce/         # Prestação de Contas TCE (NACIONAL_MCASP / APLIC TCE-MT, críticas, download, protocolo)
 │       ├── app.config.ts               # Providers globais (Router, HttpClient + Interceptors, AppInitializer, LOCALE_ID pt-BR)
 │       └── app.routes.ts               # Rotas protegidas com authGuard + permissionGuard e Lazy Loading
 ├── .env / .env.example                 # Variáveis de ambiente locais e para Docker Compose
-├── proxy.conf.json                     # Proxy local /api -> http://localhost:8080
-├── Dockerfile                          # Build multi-stage Node 24.15 Alpine -> Nginx Alpine
-├── docker-compose.yml                  # Orquestração do container Front-End
-└── nginx.conf                          # SPA fallback + proxy reverso /api/
+├── proxy.conf.json                     # Proxy local /api e /tiles -> localhost:8080 / localhost:3000
+├── Dockerfile                          # Build multi-stage Node 24.15 Alpine -> Nginx Alpine com runtime env.js
+├── docker-compose.yml                  # Orquestração Front-End (tiles-mt + frontend; Back-End externo via API_UPSTREAM)
+└── nginx.conf                          # SPA fallback + proxy reverso /api/ e /tiles/
 ```
 
 ---
@@ -244,8 +257,10 @@ docker compose up --build -d
 ```
 
 - O `Dockerfile` executa o build multi-stage em `node:24.15.0-alpine` e publica os arquivos estáticos em `nginx:alpine`.
+- Na subida do container Nginx, o script [`docker/40-epatrimonio-env.sh`](docker/40-epatrimonio-env.sh) gera `/usr/share/nginx/html/env.js` em runtime a partir das variáveis de ambiente (`API_URL`, `MAP_STYLE_URL`, `MAP_FALLBACK_STYLE_URL`, `MAP_LOCAL_CATALOG_URL`, `MAP_DEFAULT_LNG`, `MAP_DEFAULT_LAT`, `MAP_DEFAULT_ZOOM`), sem necessidade de rebuild da imagem ao alterar parâmetros.
 - O `nginx.conf` realiza o fallback da SPA (`try_files $uri $uri/ /index.html`), encaminha `/tiles/` para o servidor vetorial local `tiles-mt:3000` e encaminha `/api/` para o Back-End externo configurado em `API_UPSTREAM` (padrão `http://host.docker.internal:8080` no Docker Desktop).
 - A porta exposta no host é configurada por `FRONTEND_PORT` no `.env` (padrão: `4200`).
+- **Mapas Vetoriais sem Poluição Visual:** o `MapViewerComponent` utiliza **clusterização nativa WebGL (GeoJSON `cluster: true`)** do MapLibre GL JS com soma agregada de bens por região e zoom progressivo ao clicar no cluster; no Dashboard, os bens são agrupados por **Local georreferenciado** (1 ponto por prédio/sala com totalizador e clique direto para `/patrimonio/bens?localId=<id>`).
 
 ---
 
@@ -295,4 +310,4 @@ npx ng test --watch=false
 | **Fase 5** | Núcleo de Patrimônio: Bens (Ficha em Abas), Transferências (Mapa + Aceite/Recusa), Termos, Depreciação (ApexCharts) e Baixa Patrimonial | Concluída |
 | **Fase 6** | Inventário Físico-Financeiro Anual, Dashboard Gerencial com dados reais e Central de Relatórios | Concluída |
 | **Fase 7** | Prestação de Contas TCE (`NACIONAL_MCASP` + `APLIC TCE-MT`: pré-validação, download XML/ZIP, XSD e protocolo) | Concluída |
-| **Fase 8** | Revisão final de performance, acessibilidade, testes E2E e entrega Docker | Próxima |
+| **Fase 8** | Clusterização WebGL de mapas + agregação por Local no Dashboard, remoção de código morto, auditoria de guardrails, injeção de `env.js` em runtime no Docker e validação final | Concluída |

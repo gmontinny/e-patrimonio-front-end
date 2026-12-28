@@ -1,0 +1,12 @@
+node_modules
+dist
+.angular
+.git
+.gitignore
+.env
+.vscode
+.idea
+docs
+map-data/*.pmtiles
+map-data/*.osm.pbf
+*.log
