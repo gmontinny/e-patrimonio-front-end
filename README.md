@@ -244,7 +244,7 @@ docker compose up --build -d
 ```
 
 - O `Dockerfile` executa o build multi-stage em `node:24.15.0-alpine` e publica os arquivos estáticos em `nginx:alpine`.
-- O `nginx.conf` realiza o fallback da SPA (`try_files $uri $uri/ /index.html`) e encaminha `/api/` para o serviço `backend:8080`.
+- O `nginx.conf` realiza o fallback da SPA (`try_files $uri $uri/ /index.html`), encaminha `/tiles/` para o servidor vetorial local `tiles-mt:3000` e encaminha `/api/` para o Back-End externo configurado em `API_UPSTREAM` (padrão `http://host.docker.internal:8080` no Docker Desktop).
 - A porta exposta no host é configurada por `FRONTEND_PORT` no `.env` (padrão: `4200`).
 
 ---
@@ -261,10 +261,10 @@ npm test
 npx ng test --watch=false
 ```
 
-### Cobertura Atual (28 testes / 11 suítes passando)
+### Cobertura Atual (33 testes / 14 suítes passando)
 - `src/app/app.spec.ts` — bootstrap da aplicação
 - `src/app/core/services/layout-state.service.spec.ts` — tema institucional MT, alternância claro/escuro e reset
-- `src/app/core/services/map-style.service.spec.ts` — detecção do servidor vetorial local MT (`Martin`) e fallback automático OpenFreeMap
+- `src/app/core/services/map-style.service.spec.ts` — detecção do servidor vetorial local MT (`Martin`), fallback OpenFreeMap e resolução absoluta de URLs para o Web Worker
 - `src/app/core/http/hal.model.spec.ts` — extração HAL (`_embedded`/`_links`) e parser RFC 9457 (`campos`, `409`, `429 Retry-After`)
 - `src/app/core/auth/auth.service.spec.ts` — login com normalização de CPF, carregamento de perfil/permissões, deduplicação de refresh concorrente e logout
 - `src/app/core/http/interceptors.spec.ts` — `jwtInterceptor`, `refreshTokenInterceptor` (retry `401` e preservação de sessão em `403`) e `problemDetailInterceptor`
@@ -273,6 +273,9 @@ npx ng test --watch=false
 - `src/app/shared/components/data-table/data-table.component.spec.ts` — busca, filtragem RBAC de ações e renderização
 - `src/app/shared/components/lookup/lookup-field.component.spec.ts` — `ControlValueAccessor`, exibição código+descrição e limpeza
 - `src/app/shared/components/problem-alert/problem-alert.component.spec.ts` — exibição de `campos` RFC 9457 e ação de recarregar em `409`
+- `src/app/features/identidade/identidade.service.spec.ts` — normalização de CPF, controle de `version` em exclusão de roles e permissões
+- `src/app/features/organizacao/organizacao.service.spec.ts` — normalização de CNPJ/UF em Entes e `PATCH /coordenada` em Locais
+- `src/app/features/catalogo/catalogo.service.spec.ts` — normalização de CNPJ em Fornecedores e extração HAL de Catálogos
 
 ---
 
@@ -284,8 +287,8 @@ npx ng test --watch=false
 | **Fase 1** | Bootstrap Angular 22.3+, Shell Xintra Standalone + Signals, paleta Governo MT e Brasão oficial | Concluída |
 | **Fase 2** | Core HTTP (HAL + RFC 9457), Autenticação JWT/Refresh, RBAC (`Guards` + `*appHasPermission`), Login real, Meu Cadastro/Senha, páginas 403/404 e `.env` | Concluída |
 | **Fase 3** | Design System compartilhado (`PageHeader`, `DataTable`, `LookupField`/`LookupModal`, `MapPicker`/`MapViewer` vetorial **MapLibre GL JS**, serviço vetorial **OpenStreetMap MT** no Docker Compose, máscaras/pipes/validadores BR) | Concluída |
-| **Fase 4** | Cadastros Base: Identidade & Matriz de Permissões, Organização Pública (Multi-UF + Mapa em Locais) e Catálogos Auxiliares | Próxima |
-| **Fase 5** | Núcleo de Patrimônio: Bens (Ficha em Abas), Transferências (Mapa + Aceite/Recusa), Termos, Depreciação (ApexCharts) e Baixa Patrimonial | Planejada |
+| **Fase 4** | Cadastros Base: Identidade & Matriz de Permissões, Organização Pública (Multi-UF + Mapa em Locais) e Catálogos Auxiliares | Concluída |
+| **Fase 5** | Núcleo de Patrimônio: Bens (Ficha em Abas), Transferências (Mapa + Aceite/Recusa), Termos, Depreciação (ApexCharts) e Baixa Patrimonial | Próxima |
 | **Fase 6** | Inventário Físico-Financeiro Anual, Dashboard Gerencial com dados reais e Central de Relatórios | Planejada |
 | **Fase 7** | Prestação de Contas TCE (`NACIONAL_MCASP` + `APLIC TCE-MT`: pré-validação, download XML/ZIP, XSD e protocolo) | Planejada |
 | **Fase 8** | Revisão final de performance, acessibilidade, testes E2E e entrega Docker | Planejada |

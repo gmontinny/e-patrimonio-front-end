@@ -216,9 +216,10 @@ export class MapPickerComponent {
     try {
       this.map = new maplibregl.Map({
         container,
-        style: resolved.styleUrl,
+        style: this.mapStyleService.toAbsoluteUrl(resolved.styleUrl),
         center,
         zoom: initial ? 15 : this.mapStyleService.defaultZoom,
+        transformRequest: this.mapStyleService.transformRequest,
       });
 
       this.map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');

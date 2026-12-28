@@ -130,9 +130,10 @@ export class MapViewerComponent {
     try {
       this.map = new maplibregl.Map({
         container,
-        style: resolved.styleUrl,
+        style: this.mapStyleService.toAbsoluteUrl(resolved.styleUrl),
         center: this.mapStyleService.defaultCenter,
         zoom: this.mapStyleService.defaultZoom,
+        transformRequest: this.mapStyleService.transformRequest,
       });
 
       this.map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');

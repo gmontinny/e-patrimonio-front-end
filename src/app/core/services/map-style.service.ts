@@ -65,6 +65,26 @@ export class MapStyleService {
     this.cachedStylePromise = null;
   }
 
+  /**
+   * Converte URLs relativas (`/tiles/...`, `/assets/...`) em URLs absolutas
+   * com `window.location.origin` para evitar erro `Failed to construct 'URL'`
+   * dentro do Web Worker do MapLibre GL JS.
+   */
+  toAbsoluteUrl(url: string): string {
+    if (!url || /^https?:\/\//i.test(url) || url.startsWith('pmtiles://') || url.startsWith('data:')) {
+      return url;
+    }
+    const origin = globalThis.window?.location?.origin;
+    if (!origin) {
+      return url;
+    }
+    return url.startsWith('/') ? `${origin}${url}` : `${origin}/${url}`;
+  }
+
+  readonly transformRequest: maplibregl.RequestTransformFunction = (url) => ({
+    url: this.toAbsoluteUrl(url),
+  });
+
   private async detectBestStyle(): Promise<ResolvedMapStyle> {
     const { localCatalogUrl, localSourceName, localStyleUrl, fallbackStyleUrl } = this.mapConfig;
 

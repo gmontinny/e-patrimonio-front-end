@@ -9,6 +9,11 @@ const loadPlaceholder = () =>
     (m) => m.ModulePlaceholderComponent,
   );
 
+const loadCatalogoSimples = () =>
+  import('./features/catalogo/simples/catalogo-simples.component').then(
+    (m) => m.CatalogoSimplesComponent,
+  );
+
 export const routes: Routes = [
   {
     path: 'auth',
@@ -72,6 +77,8 @@ export const routes: Routes = [
           ),
         data: { initialTab: 'password' },
       },
+
+      // ---- Fase 5: Núcleo de Patrimônio ----
       {
         path: 'patrimonio/bens',
         canActivate: [permissionGuard],
@@ -119,6 +126,8 @@ export const routes: Routes = [
         loadComponent: loadPlaceholder,
         data: { title: 'Baixas Patrimoniais', phase: 'Fase 5', permission: 'patrimonio:READ' },
       },
+
+      // ---- Fase 6 e 7: Inventário, Relatórios e TCE ----
       {
         path: 'inventario',
         canActivate: [permissionGuard],
@@ -148,111 +157,152 @@ export const routes: Routes = [
         loadComponent: loadPlaceholder,
         data: { title: 'Central de Relatórios', phase: 'Fase 6', permission: 'patrimonio:READ' },
       },
+
+      // ---- Fase 4: Organização Pública (Multi-UF) ----
       {
         path: 'organizacao/entes',
         canActivate: [permissionGuard],
         title: 'Entes — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Entes (Multi-UF)', phase: 'Fase 4', permission: 'patrimonio:READ' },
+        loadComponent: () =>
+          import('./features/organizacao/entes/entes.component').then((m) => m.EntesComponent),
+        data: { permission: 'patrimonio:READ' },
       },
       {
         path: 'organizacao/unidades-gestoras',
         canActivate: [permissionGuard],
         title: 'Unidades Gestoras — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Unidades Gestoras', phase: 'Fase 4', permission: 'patrimonio:READ' },
+        loadComponent: () =>
+          import('./features/organizacao/unidades-gestoras/unidades-gestoras.component').then(
+            (m) => m.UnidadesGestorasComponent,
+          ),
+        data: { permission: 'patrimonio:READ' },
       },
       {
         path: 'organizacao/secretarias',
         canActivate: [permissionGuard],
         title: 'Secretarias — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Secretarias', phase: 'Fase 4', permission: 'catalogo:READ' },
+        loadComponent: () =>
+          import('./features/organizacao/secretarias/secretarias.component').then(
+            (m) => m.SecretariasComponent,
+          ),
+        data: { permission: 'catalogo:READ' },
       },
       {
         path: 'organizacao/setores',
         canActivate: [permissionGuard],
         title: 'Setores — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Setores', phase: 'Fase 4', permission: 'catalogo:READ' },
+        loadComponent: () =>
+          import('./features/organizacao/setores/setores.component').then(
+            (m) => m.SetoresComponent,
+          ),
+        data: { permission: 'catalogo:READ' },
       },
       {
         path: 'organizacao/locais',
         canActivate: [permissionGuard],
         title: 'Locais & Mapa — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: {
-          title: 'Locais & Georreferenciamento',
-          phase: 'Fase 4',
-          permission: 'catalogo:READ',
-        },
+        loadComponent: () =>
+          import('./features/organizacao/locais/locais.component').then((m) => m.LocaisComponent),
+        data: { permission: 'catalogo:READ' },
       },
+
+      // ---- Fase 4: Catálogos Auxiliares ----
       {
         path: 'catalogo/grupos',
         canActivate: [permissionGuard],
         title: 'Grupos — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Grupos de Materiais', phase: 'Fase 4', permission: 'catalogo:READ' },
+        loadComponent: loadCatalogoSimples,
+        data: {
+          endpoint: 'grupos',
+          title: 'Grupos de Materiais',
+          singular: 'Grupo',
+          subtitle: 'Macrogrupos de classificação de materiais patrimoniais (ex.: Informática, Mobiliário)',
+          permission: 'catalogo:READ',
+        },
       },
       {
         path: 'catalogo/subgrupos',
         canActivate: [permissionGuard],
         title: 'Subgrupos — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Subgrupos de Materiais', phase: 'Fase 4', permission: 'catalogo:READ' },
+        loadComponent: loadCatalogoSimples,
+        data: {
+          endpoint: 'subgrupos',
+          title: 'Subgrupos de Materiais',
+          singular: 'Subgrupo',
+          subtitle: 'Subdivisões técnicas de classificação de materiais',
+          permission: 'catalogo:READ',
+        },
       },
       {
         path: 'catalogo/materiais',
         canActivate: [permissionGuard],
         title: 'Materiais — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Materiais Patrimoniais', phase: 'Fase 4', permission: 'catalogo:READ' },
+        loadComponent: () =>
+          import('./features/catalogo/materiais/materiais.component').then(
+            (m) => m.MateriaisComponent,
+          ),
+        data: { permission: 'catalogo:READ' },
       },
       {
         path: 'catalogo/marcas',
         canActivate: [permissionGuard],
         title: 'Marcas — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Marcas', phase: 'Fase 4', permission: 'catalogo:READ' },
+        loadComponent: loadCatalogoSimples,
+        data: {
+          endpoint: 'marcas',
+          title: 'Marcas',
+          singular: 'Marca',
+          subtitle: 'Fabricantes e marcas de bens patrimoniais',
+          permission: 'catalogo:READ',
+        },
       },
       {
         path: 'catalogo/modelos',
         canActivate: [permissionGuard],
         title: 'Modelos — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Modelos', phase: 'Fase 4', permission: 'catalogo:READ' },
+        loadComponent: () =>
+          import('./features/catalogo/modelos/modelos.component').then((m) => m.ModelosComponent),
+        data: { permission: 'catalogo:READ' },
       },
       {
         path: 'catalogo/fornecedores',
         canActivate: [permissionGuard],
         title: 'Fornecedores — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Fornecedores', phase: 'Fase 4', permission: 'catalogo:READ' },
+        loadComponent: () =>
+          import('./features/catalogo/fornecedores/fornecedores.component').then(
+            (m) => m.FornecedoresComponent,
+          ),
+        data: { permission: 'catalogo:READ' },
       },
+
+      // ---- Fase 4: Identidade & RBAC ----
       {
         path: 'identidade/usuarios',
         canActivate: [permissionGuard],
         title: 'Usuários — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Gestão de Usuários', phase: 'Fase 4', permission: 'accounts:READ' },
+        loadComponent: () =>
+          import('./features/identidade/usuarios/usuarios.component').then(
+            (m) => m.UsuariosComponent,
+          ),
+        data: { permission: 'accounts:READ' },
       },
       {
         path: 'identidade/roles',
         canActivate: [permissionGuard],
         title: 'Perfis (Roles) — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Perfis de Acesso (Roles)', phase: 'Fase 4', permission: 'roles:READ' },
+        loadComponent: () =>
+          import('./features/identidade/roles/roles.component').then((m) => m.RolesComponent),
+        data: { permission: 'roles:READ' },
       },
       {
         path: 'identidade/recursos',
         canActivate: [permissionGuard],
         title: 'Recursos & Permissões — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: {
-          title: 'Recursos & Matriz de Permissões',
-          phase: 'Fase 4',
-          permission: 'recursos:READ',
-        },
+        loadComponent: () =>
+          import('./features/identidade/recursos/recursos.component').then(
+            (m) => m.RecursosComponent,
+          ),
+        data: { permission: 'recursos:READ' },
       },
     ],
   },

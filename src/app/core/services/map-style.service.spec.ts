@@ -35,4 +35,13 @@ describe('MapStyleService', () => {
     expect(resolved.sourceMode).toBe('openfreemap');
     expect(resolved.styleUrl).toContain('openfreemap.org');
   });
+
+  it('deve converter URLs relativas de tiles em absolutas para o Web Worker do MapLibre', () => {
+    const abs = service.toAbsoluteUrl('/tiles/mato-grosso/{z}/{x}/{y}');
+    expect(abs.endsWith('/tiles/mato-grosso/{z}/{x}/{y}')).toBe(true);
+    expect(abs.startsWith('http')).toBe(true);
+    expect(service.toAbsoluteUrl('https://tiles.openfreemap.org/styles/liberty')).toBe(
+      'https://tiles.openfreemap.org/styles/liberty',
+    );
+  });
 });

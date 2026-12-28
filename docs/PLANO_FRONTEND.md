@@ -35,8 +35,11 @@ Construir o **Front-End Web** do sistema **e-Patrimônio** na pasta `C:\projeto-
 6. **Mapas Vetoriais 100% Gratuitos (MapLibre GL JS) + Base Vetorial OpenStreetMap de MT no Docker Compose:**
    - **Proibido** utilizar SDKs pagos, com billing ou proprietários (Google Maps, Mapbox GL proprietário com token) ou wrappers Angular legados.
    - Utilizar exclusivamente **MapLibre GL JS (`maplibre-gl`)** em componentes **Standalone + Signals** para renderização vetorial acelerada por GPU (WebGL), aderente a **SRID 4326 / WGS 84 (PostGIS)**.
-   - Provisionar no **`docker-compose.yml`** um serviço dedicado de **tiles vetoriais OpenStreetMap do Estado de Mato Grosso** (ex.: **`ghcr.io/maplibre/martin`** servindo pacote `.pmtiles`/`.mbtiles` recortado gratuitamente do OpenStreetMap/Geofabrik para o bounding box de MT `[-61.64, -18.04, -50.22, -7.35]`, com `style.json` local e proxy reverso `/tiles/` no Nginx).
-   - Externalizar `MAP_STYLE_URL`, centro padrão (`[-56.0979, -15.6014]` — Cuiabá/MT) e zoom inicial no **`.env`** / **`public/env.js`**, permitindo operação 100% local/intranet governamental e fallback gratuito para **OpenFreeMap** (`https://tiles.openfreemap.org/styles/liberty`) caso o pacote vetorial local de MT ainda não tenha sido baixado/gerado em desenvolvimento.
+   - Provisionar no **`docker-compose.yml`** um serviço dedicado de **tiles vetoriais OpenStreetMap do Estado de Mato Grosso** (ex.: **`ghcr.io/maplibre/martin`** servindo pacote `.pmtiles`/`.mbtiles` recortado gratuitamente do OpenStreetMap/Geofabrik para o bounding box de MT `[-61.64, -18.04, -50.22, -7.35]` via `scripts/build-mt-vector-tiles.ps1`, com `public/assets/map/mt-local-style.json` local e proxy reverso `/tiles/` no Nginx).
+   - **Requisitos técnicos obrigatórios do estilo local (`mt-local-style.json` + MapLibre GL JS):**
+     - Incluir `glyphs` (fontes PBF servidas localmente pelo Martin ou em `/assets/map/fonts/{fontstack}/{range}.pbf`) e camadas `symbol` para **nomes de cidades, bairros e ruas** (`place` e `transportation_name`), garantindo legibilidade operacional em campo.
+     - Resolver URLs relativas de tiles (`/tiles/...`) para **URLs absolutas** (`${window.location.origin}/tiles/...`) antes de inicializar o `maplibregl.Map` (ou via `transformRequest`), evitando erro `Failed to construct 'URL'` no Web Worker do MapLibre GL JS.
+   - Externalizar `MAP_STYLE_URL` / `localStyleUrl` / `fallbackStyleUrl`, centro padrão (`[-56.0979, -15.6014]` — Cuiabá/MT) e zoom inicial no **`.env`** / **`public/env.js`**, permitindo operação 100% local/intranet governamental e fallback automático gratuito para **OpenFreeMap** (`https://tiles.openfreemap.org/styles/liberty`) via verificação de `/tiles/catalog` caso o pacote vetorial local de MT ainda não tenha sido gerado.
 
 ---
 
@@ -84,7 +87,8 @@ Substituir integralmente a paleta padrão roxa/índigo do template Xintra (`--pr
 | **Fundos e Superfícies** | **Branco e Cinza Claro Institucional** | `#FFFFFF` / `#F4F6FA` | `--body-bg-rgb: 244, 246, 250`<br>`--header-bg: #ffffff` | Fundo de página sóbrio e cards brancos de alta legibilidade; sidebar padrão em Azul Institucional (`#1B3281` com texto/ícones brancos) ou tema claro com destaque em `#1B3281`. |
 | **Erro / Crítico** | **Vermelho Semântico** | `#C62828` | `--danger-rgb: 198, 40, 40` | Erros `ProblemDetail`, validações inválidas, baixas, recusas e críticas bloqueantes do APLIC. |
 
-- **Diretriz de Sobriedade Governamental e Acessibilidade:**
+- **Diretriz de Sobriedade Governamental, Brasão Oficial e Acessibilidade:**
+  - Utilizar o **Brasão Oficial do Estado de Mato Grosso** (`docs/brasao.png` → copiado/otimizado em `public/assets/images/`) na tela de **Login**, no cabeçalho da **Sidebar/Header** e no timbrado de impressão de **Termos de Responsabilidade e Relatórios**, respeitando proporção e área de respiro (sem distorção).
   - Evitar gradientes neon/roxo do tema original do Xintra (`--primary-tint1-rgb` / `--primary-tint2-rgb` devem ser harmonizados com variações de azul institucional `#2A48A8`, verde `#00A859` e dourado `#F2C200`).
   - Garantir relação de contraste mínima **WCAG 2.1 AA** em botões, badges, sidebar, tabelas e gráficos (ApexCharts configurado com a mesma paleta institucional).
   - Centralizar todas as cores em **CSS Custom Properties** para manter **Governo de MT** como tema padrão e permitir troca dinâmica por `Ente` em implantações Multi-UF sem alterar componentes.
@@ -95,14 +99,21 @@ Substituir integralmente a paleta padrão roxa/índigo do template Xintra (`--pr
 
 ```text
 C:\projeto-angular\e-patrimonio\
+├── docs/
+│   ├── PLANO_FRONTEND.md        # Esta especificação
+│   └── brasao.png               # Brasão Oficial do Estado de Mato Grosso
+├── map-data/                    # Pacote vetorial local gerado (mato-grosso.pmtiles)
+├── scripts/
+│   └── build-mt-vector-tiles.ps1 # Extração gratuita OSM -> PMTiles (Planetiler / bbox MT)
 ├── public/
-│   └── assets/                  # Assets migrados do Xintra (scss, css, images, icon-fonts)
+│   ├── env.js                   # Configuração runtime (apiUrl, map local/fallback, centro MT)
+│   └── assets/                  # Assets migrados do Xintra (scss, css, images, icon-fonts) + map/mt-local-style.json
 ├── src/
 │   ├── app/
 │   │   ├── core/
 │   │   │   ├── auth/            # AuthService (Signals), TokenStorage, authGuard, permissionGuard
 │   │   │   ├── http/            # jwtInterceptor, refreshTokenInterceptor, problemDetailInterceptor, hal.model.ts
-│   │   │   ├── config/          # Runtime config (API_URL), environment
+│   │   │   ├── config/          # Runtime config (API_URL, MAP_CONFIG), environment
 │   │   │   └── services/        # ToastService, ConfirmDialogService, NavigationService (menu dinâmico)
 │   │   ├── layout/              # Shell portado do Xintra (main-layout, auth-layout, header, sidebar, footer, switcher)
 │   │   ├── shared/
@@ -121,10 +132,12 @@ C:\projeto-angular\e-patrimonio\
 │   │       ├── integracao-tce/  # Prestação de Contas (NACIONAL_MCASP + APLIC TCE-MT: Pré-validação, Remessas, XSD, Protocolo)
 │   │       └── relatorios/      # Relatórios Analíticos/Sintéticos e Impressão de Termos
 │   ├── environments/
+│   ├── styles/_theme-mt.scss
 │   └── styles.scss
-├── proxy.conf.json              # Proxy /api -> http://localhost:8080 em desenvolvimento
-├── Dockerfile                   # Multi-stage Build Angular -> Nginx Alpine não-root
-└── PLANO_FRONTEND.md
+├── proxy.conf.json              # Proxy /api -> :8080 e /tiles -> :3000 (Martin) em desenvolvimento
+├── nginx.conf                   # SPA fallback + proxy /api/ (via env -> Back-End externo) e /tiles/ (Martin)
+├── docker-compose.yml           # Orquestração independente do Front-End: apenas tiles-mt (Martin) + frontend (Nginx), sem serviço de Back-End
+└── Dockerfile                   # Multi-stage Build Angular -> Nginx Alpine não-root
 ```
 
 ---
@@ -198,7 +211,7 @@ O interceptor `problemDetailInterceptor` deve traduzir automaticamente todas as 
   1. Criar `PageHeaderComponent` (título, breadcrumb, barra de botões estilo legado: Grid/Novo/Salvar/Limpar/Imprimir).
   2. Criar `DataTableComponent` reutilizável (busca, ordenação, paginação client/server, estado vazio, loading skeleton, ações por linha condicionadas por permissão).
   3. Criar `LookupFieldComponent` + `LookupModalComponent` (código + descrição + modal de pesquisa, preservando a agilidade do legado).
-  4. Criar `MapPickerComponent` e `MapViewerComponent` usando **MapLibre GL JS (`maplibre-gl`)** vetorial nativo (clique para marcar ponto, busca de coordenadas, exibição de múltiplos marcadores/clusters GeoJSON e linha Origem → Destino para transferências), integrando no **`docker-compose.yml`** o serviço vetorial **OpenStreetMap do Estado de Mato Grosso** (`Martin` + script reproduzível de extração/download do recorte MT `.pmtiles`/`.mbtiles` + proxy `/tiles/` no Nginx + `MAP_STYLE_URL` no `.env`/`env.js` com fallback gratuito OpenFreeMap).
+  4. Criar `MapPickerComponent` e `MapViewerComponent` usando **MapLibre GL JS (`maplibre-gl`)** vetorial nativo (clique para marcar ponto, busca de coordenadas, exibição de múltiplos marcadores/clusters GeoJSON e linha Origem → Destino para transferências), integrando no **`docker-compose.yml`** o serviço vetorial **OpenStreetMap do Estado de Mato Grosso** (`Martin` + script `scripts/build-mt-vector-tiles.ps1` + proxy `/tiles/` no Nginx + `public/env.js` com detecção via `/tiles/catalog` e fallback gratuito OpenFreeMap). Garantir no `mt-local-style.json` a presença de `glyphs` e camadas `symbol` (nomes de cidades, bairros e ruas) e conversão de URLs relativas `/tiles/...` para absolutas (`window.location.origin`) no carregamento do MapLibre.
   5. Criar máscaras/pipes/validadores BR (`CPF`, `CNPJ`, moeda `R$`, `YearMonth`, coordenadas `SRID 4326`, `valorResidual < valorAquisicao`).
 - **Checkpoint:** Componentes compartilhados testados unitariamente e prontos para reuso em todas as features.
 
@@ -239,7 +252,7 @@ O interceptor `problemDetailInterceptor` deve traduzir automaticamente todas as 
 
 ### Fase 8 — Qualidade, Performance, Docker e Entrega Final
 - **Ações:**
-  1. Consolidar `Dockerfile` multi-stage (Node LTS build → Nginx Alpine) e `docker-compose.yml` com `nginx.conf` configurado para SPA fallback (`try_files $uri $uri/ /index.html`), proxy `/api/` e `/tiles/`, serviço vetorial OpenStreetMap de MT (`martin`) e injeção de `API_URL` / `MAP_STYLE_URL` via `.env` e `env.js`.
+  1. Consolidar `Dockerfile` multi-stage (Node LTS build → Nginx Alpine) e `docker-compose.yml` **exclusivo do Front-End** (contendo apenas `tiles-mt` e `frontend`, **sem** adicionar serviço ou rede de Back-End, pois o Back-End já roda de forma independente no Docker Desktop). Configurar `nginx.conf` com SPA fallback (`try_files $uri $uri/ /index.html`), proxy `/tiles/` para `tiles-mt`, proxy `/api/` apontando para a URL externa do Back-End via variável de ambiente (ex.: `http://host.docker.internal:8080` no Docker Desktop, evitando upstream hardcoded `backend:8080`) e injeção de `API_URL` / `MAP_STYLE_URL` via `.env` e `env.js`.
   2. Revisar acessibilidade (labels, contraste, foco, navegação por teclado), responsividade (desktop/tablet/mobile), bundle size (lazy loading e remoção total de código não utilizado do Xintra).
   3. Executar suíte completa de testes unitários e validação end-to-end contra o Back-End rodando via Docker Compose.
   4. Confirmar que **nenhum downgrade** foi realizado na versão do Angular ou do ecossistema.
@@ -255,5 +268,6 @@ Antes de considerar qualquer tela ou feature concluída, o agente deve verificar
 - [ ] Valida todos os campos via **Reactive Forms** e exibe erros `422` (`ProblemDetail.campos`) de forma clara?
 - [ ] Respeita as permissões do usuário (`*appHasPermission` e `permissionGuard`) ocultando/bloqueando ações não autorizadas?
 - [ ] Não envia `usuarioId` forjado no payload e não oferece exclusão física de bem patrimonial tombado?
-- [ ] Para telas com mapa, utiliza **MapLibre GL JS (vetorial gratuito)** conectado ao servidor vetorial **OpenStreetMap de MT (Docker)** / fallback OpenFreeMap, validando coordenadas `SRID 4326`?
+- [ ] Para telas com mapa, utiliza **MapLibre GL JS (vetorial gratuito)** conectado ao servidor vetorial **OpenStreetMap de MT (Docker)** / fallback OpenFreeMap (com nomes de ruas/cidades via `glyphs` + camadas `symbol` e resolução de URL absoluta no Web Worker), validando coordenadas `SRID 4326`?
+- [ ] `docker-compose.yml` do Front-End mantém apenas `tiles-mt` + `frontend` (sem incluir Back-End) e `nginx.conf` faz proxy `/api/` para o Back-End externo (ex.: `host.docker.internal:8080` via env) sem erro de upstream?
 - [ ] Responsivo, acessível e compilando sem erros (`ng build` + testes passando)?
