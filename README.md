@@ -63,7 +63,7 @@ flowchart LR
 | **Runtime / Build** | Node.js / `@angular/build` (esbuild) | `v24.15.0+` | Compilação ultrarrápida, code splitting por feature e bundling otimizado. |
 | **UI & Layout** | Bootstrap + `@ng-bootstrap/ng-bootstrap` + Xintra SCSS | `5.3.9` / `21.0.0` | Layout responsivo institucional, modais, offcanvas, dropdowns, abas e tooltips sem jQuery. |
 | **Ícones** | RemixIcons, Bootstrap Icons, Tabler Icons, Feather | Assets locais | Conjunto enxuto migrado do Xintra sem fontes/demos supérfluas. |
-| **Mapas / GIS** | Leaflet (`leaflet` + `@types/leaflet`) | `1.9.4` | Georreferenciamento nativo (SRID 4326 / WGS 84) para Locais, Bens e rotas de Transferência. |
+| **Mapas / GIS (Vetorial)** | MapLibre GL JS (`maplibre-gl` + `pmtiles`) + **Martin (Docker OSM MT)** | Planejado (Fase 3) | Mapas vetoriais 100% gratuitos (WebGL / BSD-3-Clause) com base local OpenStreetMap do Estado de MT no Docker Compose e fallback gratuito OpenFreeMap (SRID 4326 / WGS 84). |
 | **Gráficos** | ApexCharts (`apexcharts`) | `8.10.2` | Indicadores do Dashboard, curvas de depreciação (simulado × apurado) e inventário. |
 | **Diálogos** | SweetAlert2 (`sweetalert2`) + Toasts próprios | `11.26.42` | Confirmações de operações críticas (baixa, encerramento de inventário/termo, recusa) e feedback RFC 9457. |
 | **Reatividade HTTP** | RxJS | `~7.8.0` | Fluxos assíncronos HTTP, deduplicação concorrente de refresh token e debounce de pesquisas. |
@@ -280,7 +280,7 @@ npx ng test --watch=false
 | **Fase 0** | Diagnóstico do ambiente, validação OpenAPI (`58` endpoints / `96` schemas) e referências | Concluída |
 | **Fase 1** | Bootstrap Angular 22.3+, Shell Xintra Standalone + Signals, paleta Governo MT e Brasão oficial | Concluída |
 | **Fase 2** | Core HTTP (HAL + RFC 9457), Autenticação JWT/Refresh, RBAC (`Guards` + `*appHasPermission`), Login real, Meu Cadastro/Senha, páginas 403/404 e `.env` | Concluída |
-| **Fase 3** | Design System compartilhado (`PageHeader`, `DataTable`, `LookupField`/`LookupModal`, `MapPicker`/`MapViewer` Leaflet, máscaras/pipes/validadores BR) | Próxima |
+| **Fase 3** | Design System compartilhado (`PageHeader`, `DataTable`, `LookupField`/`LookupModal`, `MapPicker`/`MapViewer` vetorial **MapLibre GL JS**, serviço vetorial **OpenStreetMap MT** no Docker Compose, máscaras/pipes/validadores BR) | Próxima |
 | **Fase 4** | Cadastros Base: Identidade & Matriz de Permissões, Organização Pública (Multi-UF + Mapa em Locais) e Catálogos Auxiliares | Planejada |
 | **Fase 5** | Núcleo de Patrimônio: Bens (Ficha em Abas), Transferências (Mapa + Aceite/Recusa), Termos, Depreciação (ApexCharts) e Baixa Patrimonial | Planejada |
 | **Fase 6** | Inventário Físico-Financeiro Anual, Dashboard Gerencial com dados reais e Central de Relatórios | Planejada |

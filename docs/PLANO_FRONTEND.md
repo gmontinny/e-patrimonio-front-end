@@ -3,7 +3,7 @@
 ## 1. Contexto e Objetivo
 Construir o **Front-End Web** do sistema **e-Patrimônio** na pasta `C:\projeto-angular\e-patrimonio`, integrando-se integralmente ao Back-End RESTful (Spring Boot 4.x / Java 25) localizado em `C:\projeto-spring\e-patrimonio\gmontinny`, preservando a **lógica de navegação, produtividade e telas do sistema legado** (`C:\projeto-eclipse\patrimonio`) sobre a **estrutura de layout do template Xintra** (`C:\projeto-angular\templates`), personalizado com a **paleta institucional do Governo do Estado de Mato Grosso (MT)** e atualizado para a **versão mais recente do Angular**.
 
-- **Escopo:** Exclusivamente Front-End SPA (Angular moderno, responsivo, tipado, seguro, integrado ao Back-End HATEOAS/JWT/ProblemDetail e pronto para mapas PostGIS/Leaflet, depreciação, inventário e prestação de contas TCE).
+- **Escopo:** Exclusivamente Front-End SPA (Angular moderno, responsivo, tipado, seguro, integrado ao Back-End HATEOAS/JWT/ProblemDetail e pronto para mapas vetoriais PostGIS/MapLibre GL JS com base OpenStreetMap de MT em Docker, depreciação, inventário e prestação de contas TCE).
 - **Referências Obrigatórias para o Agente de IA:**
   - **Back-End (Contratos reais e Swagger):** `C:\projeto-spring\e-patrimonio\gmontinny` (Documentação arquitetural em `docs\PLANO_MIGRACAO.md` e Swagger em `/swagger-ui.html`).
   - **Layout e Fluxos do Sistema Legado:** `C:\projeto-eclipse\patrimonio\src\main\webapp\WEB-INF\jsp\` e `C:\projeto-eclipse\patrimonio\src\main\webapp\includes\navAdmin.jsp`.
@@ -16,7 +16,7 @@ Construir o **Front-End Web** do sistema **e-Patrimônio** na pasta `C:\projeto-
 1. **ANGULAR MAIS RECENTE & PROIBIÇÃO ABSOLUTA DE DOWNGRADE:**
    - O projeto DEVE ser criado com a **versão estável mais recente do Angular** (`@angular/cli@latest` / **Angular 22.x** ou superior vigente no npm no momento da criação).
    - **Nunca** fazer downgrade do Angular para a versão 18 do template `Xintra-Starterkit` (`package.json` original do template usa Angular 18.1.0).
-   - **Nunca** realizar downgrade de versões de pacotes core sem **autorização explícita do programador responsável**. Caso alguma biblioteca legada do template (ex.: `@asymmetrik/ngx-leaflet`, `@angular/fire`, `ngx-editor`, wrappers antigos) seja incompatível com o Angular mais recente, **não fazer downgrade do Angular**: remover a lib desnecessária ou substituir por alternativa nativa/compatível (ex.: Leaflet direto em componente Standalone + Signals).
+   - **Nunca** realizar downgrade de versões de pacotes core sem **autorização explícita do programador responsável**. Caso alguma biblioteca legada do template (ex.: `@asymmetrik/ngx-leaflet`, `@angular/fire`, `ngx-editor`, wrappers antigos) seja incompatível com o Angular mais recente, **não fazer downgrade do Angular**: remover a lib desnecessária ou substituir por alternativa nativa/compatível (ex.: **MapLibre GL JS** direto em componente Standalone + Signals).
 2. **Migração Limpa do Template Xintra (Sem Lixo de Demo):**
    - Portar do `Xintra-Starterkit` **apenas** o sistema visual (SCSS/CSS, ícones, fontes, imagens, `main-layout`, `authentication-layout`, `header`, `sidebar`, `footer`, `switcher` e componentes de UI realmente necessários).
    - **Remover obrigatoriamente:** `@angular/fire` / Firebase, `prismData`, componentes de demo (`crypto`, `e-commerce`, `crm`, `sales`, `hrm`) e dependências não utilizadas.
@@ -32,6 +32,11 @@ Construir o **Front-End Web** do sistema **e-Patrimônio** na pasta `C:\projeto-
    - **Nunca** oferecer botão de exclusão física (`DELETE`) para bens patrimoniais tombados (usar apenas fluxo formal de **Baixa**).
 5. **Segurança e Permissões:**
    - Menu, rotas e botões de ação (`Inserir`, `Consultar`, `Alterar`, `Excluir`) devem obedecer rigorosamente às permissões do usuário autenticado (`auth_recurso` + `auth_permissao`).
+6. **Mapas Vetoriais 100% Gratuitos (MapLibre GL JS) + Base Vetorial OpenStreetMap de MT no Docker Compose:**
+   - **Proibido** utilizar SDKs pagos, com billing ou proprietários (Google Maps, Mapbox GL proprietário com token) ou wrappers Angular legados.
+   - Utilizar exclusivamente **MapLibre GL JS (`maplibre-gl`)** em componentes **Standalone + Signals** para renderização vetorial acelerada por GPU (WebGL), aderente a **SRID 4326 / WGS 84 (PostGIS)**.
+   - Provisionar no **`docker-compose.yml`** um serviço dedicado de **tiles vetoriais OpenStreetMap do Estado de Mato Grosso** (ex.: **`ghcr.io/maplibre/martin`** servindo pacote `.pmtiles`/`.mbtiles` recortado gratuitamente do OpenStreetMap/Geofabrik para o bounding box de MT `[-61.64, -18.04, -50.22, -7.35]`, com `style.json` local e proxy reverso `/tiles/` no Nginx).
+   - Externalizar `MAP_STYLE_URL`, centro padrão (`[-56.0979, -15.6014]` — Cuiabá/MT) e zoom inicial no **`.env`** / **`public/env.js`**, permitindo operação 100% local/intranet governamental e fallback gratuito para **OpenFreeMap** (`https://tiles.openfreemap.org/styles/liberty`) caso o pacote vetorial local de MT ainda não tenha sido baixado/gerado em desenvolvimento.
 
 ---
 
@@ -43,7 +48,8 @@ Construir o **Front-End Web** do sistema **e-Patrimônio** na pasta `C:\projeto-
 | **TypeScript (Latest compatível)** | Tipagem estrita (`strict: true`) para DTOs, modelos HAL e formulários. |
 | **Template Xintra (SCSS + Bootstrap 5)** | Identidade visual, layout `main-layout` / `authentication-layout`, sidebar, topbar, tema claro/escuro e ícones (`Bootstrap Icons` / `Remix Icons` / `Tabler Icons`). |
 | **@ng-bootstrap/ng-bootstrap** *(ou Bootstrap 5 nativo compatível com Angular 22+)* | Modais (lookups/pesquisa), abas, dropdowns, paginação, offcanvas e tooltips. *(Validar versão compatível com Angular latest; não fazer downgrade do Angular.)* |
-| **Leaflet (`leaflet` + `@types/leaflet`)** | Mapas interativos em componente Standalone nativo (sem wrapper antigo) para georreferenciamento de `Locais`, `Bens Alocados` e trajetórias de `Transferências` (SRID 4326 / WGS 84). |
+| **MapLibre GL JS (`maplibre-gl` + `pmtiles`)** | Mapas **vetoriais** 100% gratuitos (BSD-3-Clause / WebGL) em componente Standalone nativo (sem wrapper antigo) para georreferenciamento de `Locais`, `Bens Alocados` e trajetórias de `Transferências` (SRID 4326 / WGS 84). |
+| **Servidor Vetorial OSM MT (`Martin` em Docker)** | Serviço no `docker-compose.yml` servindo tiles vetoriais OpenStreetMap do Estado de Mato Grosso (`.pmtiles`/`.mbtiles`, bbox MT `[-61.64, -18.04, -50.22, -7.35]`) com autonomia em intranet e fallback gratuito OpenFreeMap. |
 | **ApexCharts (`apexcharts`)** | Gráficos do Dashboard (bens por secretaria/situação, curva de depreciação acumulada, progresso de inventário). |
 | **SweetAlert2 (`sweetalert2`) + Toasts Bootstrap** | Confirmações críticas (baixa, encerramento de inventário/termo, aceite/recusa de transferência) e feedback visual de sucesso/erro. |
 | **RxJS** | Fluxos HTTP, controle de refresh token concorrente, debounce de buscas/filtros. |
@@ -100,13 +106,13 @@ C:\projeto-angular\e-patrimonio\
 │   │   │   └── services/        # ToastService, ConfirmDialogService, NavigationService (menu dinâmico)
 │   │   ├── layout/              # Shell portado do Xintra (main-layout, auth-layout, header, sidebar, footer, switcher)
 │   │   ├── shared/
-│   │   │   ├── components/      # PageHeader, DataTable, LookupModal, MapPicker (Leaflet), StatusBadge, ProblemAlert
+│   │   │   ├── components/      # PageHeader, DataTable, LookupModal, MapPicker (MapLibre GL Vetorial), StatusBadge, ProblemAlert
 │   │   │   ├── directives/      # HasPermissionDirective (*appHasPermission), UppercaseDirective, CpfCnpjMask
 │   │   │   ├── pipes/           # CpfPipe, CnpjPipe, BrlCurrencyPipe, YearMonthPipe
 │   │   │   └── validators/      # cpfValidator, cnpjValidator, coordenadaValidator, valorResidualValidator
 │   │   └── features/
 │   │       ├── auth/            # Login, Meu Cadastro, Troca de Senha, Erro 403/404
-│   │       ├── dashboard/       # Visão gerencial (KPIs, gráficos ApexCharts, mapa resumo Leaflet)
+│   │       ├── dashboard/       # Visão gerencial (KPIs, gráficos ApexCharts, mapa vetorial resumo MapLibre GL)
 │   │       ├── identidade/      # Usuários, Roles, Recursos e Matriz de Permissões
 │   │       ├── organizacao/     # Entes (Multi-UF), Unidades Gestoras, Secretarias, Setores, Locais (com Mapa)
 │   │       ├── catalogo/        # Grupos, Subgrupos, Materiais, Marcas, Modelos, Fornecedores
@@ -131,10 +137,10 @@ C:\projeto-angular\e-patrimonio\
 | :--- | :--- | :--- |
 | **Autenticação** | `POST /api/v1/auth/login`<br>`POST /api/v1/auth/refresh`<br>`POST /api/v1/auth/logout` | Login com `{ cpf, password }`; retorna `{ accessToken, refreshToken, _links }`. Renovação automática em `401` com fila para requisições concorrentes. |
 | **Identidade & RBAC** | `GET/POST /api/v1/accounts`, `GET/PUT /api/v1/accounts/{id}`<br>`PUT /api/v1/accounts/{id}/password`, `PUT /api/v1/accounts/{id}/status`<br>`GET/POST/PUT/DELETE /api/v1/roles`<br>`GET/POST/PUT/DELETE /api/v1/recursos`<br>`GET/PUT/DELETE /api/v1/accounts/{userId}/permissoes/{recursoId}` | Matriz visual de permissões (`inserir`, `consultar`, `alterar`, `excluir`) por usuário × recurso. Enviar sempre `version` em atualizações/remoções. |
-| **Organização Pública (Multi-UF)** | `GET/POST /api/v1/patrimonio/entes`, `GET /api/v1/patrimonio/entes/{id}`<br>`GET/POST /api/v1/patrimonio/entes/{enteId}/unidades-gestoras`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/secretarias`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/setores`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/locais`<br>`PATCH /api/v1/catalogo/locais/{id}/coordenada` | Em **Locais**, integrar componente **Leaflet (`MapPicker`)** permitindo clicar no mapa ou digitar `latitude`/`longitude` (`[-90,90]` / `[-180,180]`) para georreferenciar via `PATCH /{id}/coordenada`. |
+| **Organização Pública (Multi-UF)** | `GET/POST /api/v1/patrimonio/entes`, `GET /api/v1/patrimonio/entes/{id}`<br>`GET/POST /api/v1/patrimonio/entes/{enteId}/unidades-gestoras`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/secretarias`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/setores`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/locais`<br>`PATCH /api/v1/catalogo/locais/{id}/coordenada` | Em **Locais**, integrar componente vetorial **MapLibre GL JS (`MapPicker`)** permitindo clicar no mapa de MT ou digitar `latitude`/`longitude` (`[-90,90]` / `[-180,180]`) para georreferenciar via `PATCH /{id}/coordenada`. |
 | **Catálogos Auxiliares** | `GET/POST/PUT/DELETE /api/v1/catalogo/grupos`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/subgrupos`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/materiais`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/marcas`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/modelos`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/fornecedores` | Fornecedor exige `cnpj` com 14 dígitos numéricos (`\d{14}` — aplicar máscara visual na UI e enviar apenas dígitos). Manter cascata `Grupo → Subgrupo → Material` e `Marca → Modelo`. |
 | **Bens Patrimoniais** | `GET/POST /api/v1/patrimonio/bens`<br>`GET/PUT /api/v1/patrimonio/bens/{id}` | Ficha do Bem estruturada em **Abas**: *Dados Gerais*, *Mapa / Localização*, *Transferências*, *Termos de Responsabilidade*, *Depreciação* e *Baixa*. **Não** expor botão de exclusão física para bens tombados. |
-| **Transferências (Mapa + Aceite)** | `GET/POST /api/v1/patrimonio/bens/{bemId}/transferencias`<br>`PATCH /api/v1/patrimonio/bens/{bemId}/transferencias/{transferenciaId}/receber?version=`<br>`PATCH /api/v1/patrimonio/bens/{bemId}/transferencias/{transferenciaId}/recusar?version=` | Exibir linha do tempo + mapa Leaflet traçando **Origem → Destino** com pinos diferenciados. Botões de **Aceitar/Receber** e **Recusar** visíveis quando `situacao === 'EM_TRANSITO'`. |
+| **Transferências (Mapa + Aceite)** | `GET/POST /api/v1/patrimonio/bens/{bemId}/transferencias`<br>`PATCH /api/v1/patrimonio/bens/{bemId}/transferencias/{transferenciaId}/receber?version=`<br>`PATCH /api/v1/patrimonio/bens/{bemId}/transferencias/{transferenciaId}/recusar?version=` | Exibir linha do tempo + mapa vetorial MapLibre GL JS traçando **Origem → Destino** com camadas GeoJSON e pinos diferenciados. Botões de **Aceitar/Receber** e **Recusar** visíveis quando `situacao === 'EM_TRANSITO'`. |
 | **Termos de Responsabilidade** | `GET/POST /api/v1/patrimonio/bens/{bemId}/termos`<br>`PATCH /api/v1/patrimonio/bens/{bemId}/termos/vigente/encerrar` | Vincular `guardiaoUserId` (lookup de usuários), exibir termo vigente em destaque, histórico de guardiões e layout imprimível do Termo de Responsabilidade. |
 | **Depreciação Patrimonial** | `GET/PUT /api/v1/patrimonio/bens/{bemId}/depreciacao/parametros`<br>`POST /api/v1/patrimonio/bens/{bemId}/depreciacao/apurar`<br>`GET /api/v1/patrimonio/bens/{bemId}/depreciacao/historico`<br>`GET /api/v1/patrimonio/bens/{bemId}/depreciacao/simulacao` | Validar na UI `valorResidual < valorAquisicao` e formato `YYYY-MM`. Exibir KPIs (Valor Aquisição, Depreciação Acumulada, Valor Contábil Líquido), tabela de lançamentos e gráfico ApexCharts da curva de depreciação (simulado × apurado). |
 | **Baixa Patrimonial** | `GET/POST /api/v1/patrimonio/bens/{bemId}/baixa` | Formulário modal/aba com confirmação forte (SweetAlert2): `modalidade`, `processoAdministrativo`, `laudoAta` e `valorContabilBaixado`. Bloquear edição/transferência/depreciação na UI quando `statusBaixa === true`. |
@@ -172,7 +178,7 @@ O interceptor `problemDetailInterceptor` deve traduzir automaticamente todas as 
   3. Portar do `Xintra-Starterkit` apenas os estilos (`public/assets/scss`, ícones, imagens, variáveis de tema), aplicar a **paleta oficial do Governo do Estado de Mato Grosso** em `src/styles/_theme-mt.scss` (sobrescrevendo `--primary-rgb`, `--secondary-rgb`, `--warning-rgb`, `--success-rgb`, `--danger-rgb` e `--default-text-color` do Xintra, removendo os tons roxos/neon padrão) e reconstruir o shell em **Standalone Components + Signals**:
      - `MainLayoutComponent` (`Header`, `Sidebar`, `Footer`, `Switcher`, `TapToTop`).
      - `AuthenticationLayoutComponent` (para Login e páginas de erro 403/404).
-  4. Instalar e validar compatibilidade com Angular latest: Bootstrap 5 / `@ng-bootstrap/ng-bootstrap` (ou componentes Bootstrap 5 compatíveis), `leaflet` + `@types/leaflet`, `apexcharts`, `sweetalert2`.
+  4. Instalar e validar compatibilidade com Angular latest: Bootstrap 5 / `@ng-bootstrap/ng-bootstrap` (ou componentes Bootstrap 5 compatíveis), `maplibre-gl` (vetorial gratuito), `apexcharts`, `sweetalert2`.
 - **Checkpoint:** `ng serve` e `ng build` compilando sem erros e sem warnings críticos, exibindo o shell Xintra limpo (sem Firebase e sem páginas demo).
 
 ### Fase 2 — Core HTTP, Autenticação JWT/Refresh, RBAC e Tratamento RFC 9457
@@ -192,7 +198,7 @@ O interceptor `problemDetailInterceptor` deve traduzir automaticamente todas as 
   1. Criar `PageHeaderComponent` (título, breadcrumb, barra de botões estilo legado: Grid/Novo/Salvar/Limpar/Imprimir).
   2. Criar `DataTableComponent` reutilizável (busca, ordenação, paginação client/server, estado vazio, loading skeleton, ações por linha condicionadas por permissão).
   3. Criar `LookupFieldComponent` + `LookupModalComponent` (código + descrição + modal de pesquisa, preservando a agilidade do legado).
-  4. Criar `MapPickerComponent` e `MapViewerComponent` usando **Leaflet** nativo (clique para marcar ponto, busca de coordenadas, exibição de múltiplos marcadores e linha Origem → Destino para transferências).
+  4. Criar `MapPickerComponent` e `MapViewerComponent` usando **MapLibre GL JS (`maplibre-gl`)** vetorial nativo (clique para marcar ponto, busca de coordenadas, exibição de múltiplos marcadores/clusters GeoJSON e linha Origem → Destino para transferências), integrando no **`docker-compose.yml`** o serviço vetorial **OpenStreetMap do Estado de Mato Grosso** (`Martin` + script reproduzível de extração/download do recorte MT `.pmtiles`/`.mbtiles` + proxy `/tiles/` no Nginx + `MAP_STYLE_URL` no `.env`/`env.js` com fallback gratuito OpenFreeMap).
   5. Criar máscaras/pipes/validadores BR (`CPF`, `CNPJ`, moeda `R$`, `YearMonth`, coordenadas `SRID 4326`, `valorResidual < valorAquisicao`).
 - **Checkpoint:** Componentes compartilhados testados unitariamente e prontos para reuso em todas as features.
 
@@ -208,7 +214,7 @@ O interceptor `problemDetailInterceptor` deve traduzir automaticamente todas as 
   1. **Bens Patrimoniais:** Grid filtrável + Formulário completo (com botão **Gerar Código**, Serial uppercase, seletores em cascata `Ente → UG → Secretaria → Setor → Local`, `Grupo → Subgrupo → Material`, `Marca → Modelo`, `Fornecedor`, imagem e mapa).
   2. **Ficha Detalhada do Bem (Abas no padrão Xintra):**
      - *Aba Dados Gerais* (edição com `version`, bloqueada se `statusBaixa === true`).
-     - *Aba Mapa / Localização* (visualização no Leaflet + coordenadas atuais).
+     - *Aba Mapa / Localização* (visualização vetorial no MapLibre GL JS + coordenadas atuais).
      - *Aba Transferências* (nova transferência com destino + ponto no mapa, histórico visual com rota Origem → Destino e botões **Receber** / **Recusar** para transferências `EM_TRANSITO`).
      - *Aba Termos de Responsabilidade* (emissão para guardião, termo vigente, encerramento e botão **Imprimir Termo**).
      - *Aba Depreciação* (configuração de parâmetros, cards de resumo financeiro, gráfico ApexCharts de simulação × apurado, tabela de histórico e botão **Apurar Competência**).
@@ -218,7 +224,7 @@ O interceptor `problemDetailInterceptor` deve traduzir automaticamente todas as 
 ### Fase 6 — Inventário Anual, Dashboard Gerencial e Relatórios
 - **Ações:**
   1. **Inventário Físico-Financeiro:** Criação de campanha por UG/exercício/portaria, iniciar/encerrar, tela ágil de conferência *in loco* de itens (`ENCONTRADO`, `NAO_LOCALIZADO`, `OUTRO_SETOR`, `SEM_TOMBAMENTO`), painel de divergências e resumo de conciliação.
-  2. **Dashboard Principal (Xintra):** KPIs (total de bens ativos/baixados, valor contábil líquido, depreciação acumulada, transferências pendentes de aceite, inventários abertos), gráficos ApexCharts e mapa geral dos bens alocados em Leaflet.
+  2. **Dashboard Principal (Xintra):** KPIs (total de bens ativos/baixados, valor contábil líquido, depreciação acumulada, transferências pendentes de aceite, inventários abertos), gráficos ApexCharts e mapa vetorial geral dos bens alocados em MapLibre GL JS (base OSM MT).
   3. **Central de Relatórios:** Espelhos imprimíveis / exportação CSV (Patrimônio Analítico/Sintético/Simplificado, Transferências, Baixas, Extrato de Depreciação e Termo de Responsabilidade).
 - **Checkpoint:** Dashboard, inventário e relatórios renderizando dados reais da API e responsivos em desktop e tablet.
 
@@ -233,7 +239,7 @@ O interceptor `problemDetailInterceptor` deve traduzir automaticamente todas as 
 
 ### Fase 8 — Qualidade, Performance, Docker e Entrega Final
 - **Ações:**
-  1. Criar `Dockerfile` multi-stage (Node LTS build → Nginx Alpine não-root) com `nginx.conf` configurado para SPA fallback (`try_files $uri $uri/ /index.html`) e injeção de `API_URL` via variável de ambiente em runtime (`env.js` / `envsubst`).
+  1. Consolidar `Dockerfile` multi-stage (Node LTS build → Nginx Alpine) e `docker-compose.yml` com `nginx.conf` configurado para SPA fallback (`try_files $uri $uri/ /index.html`), proxy `/api/` e `/tiles/`, serviço vetorial OpenStreetMap de MT (`martin`) e injeção de `API_URL` / `MAP_STYLE_URL` via `.env` e `env.js`.
   2. Revisar acessibilidade (labels, contraste, foco, navegação por teclado), responsividade (desktop/tablet/mobile), bundle size (lazy loading e remoção total de código não utilizado do Xintra).
   3. Executar suíte completa de testes unitários e validação end-to-end contra o Back-End rodando via Docker Compose.
   4. Confirmar que **nenhum downgrade** foi realizado na versão do Angular ou do ecossistema.
@@ -249,5 +255,5 @@ Antes de considerar qualquer tela ou feature concluída, o agente deve verificar
 - [ ] Valida todos os campos via **Reactive Forms** e exibe erros `422` (`ProblemDetail.campos`) de forma clara?
 - [ ] Respeita as permissões do usuário (`*appHasPermission` e `permissionGuard`) ocultando/bloqueando ações não autorizadas?
 - [ ] Não envia `usuarioId` forjado no payload e não oferece exclusão física de bem patrimonial tombado?
-- [ ] Para telas com mapa, utiliza **Leaflet** nativo validando coordenadas `SRID 4326`?
+- [ ] Para telas com mapa, utiliza **MapLibre GL JS (vetorial gratuito)** conectado ao servidor vetorial **OpenStreetMap de MT (Docker)** / fallback OpenFreeMap, validando coordenadas `SRID 4326`?
 - [ ] Responsivo, acessível e compilando sem erros (`ng build` + testes passando)?
