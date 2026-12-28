@@ -1,0 +1,253 @@
+# Plano de Desenvolvimento Front-End — Sistema e-Patrimônio (Angular)
+
+## 1. Contexto e Objetivo
+Construir o **Front-End Web** do sistema **e-Patrimônio** na pasta `C:\projeto-angular\e-patrimonio`, integrando-se integralmente ao Back-End RESTful (Spring Boot 4.x / Java 25) localizado em `C:\projeto-spring\e-patrimonio\gmontinny`, preservando a **lógica de navegação, produtividade e telas do sistema legado** (`C:\projeto-eclipse\patrimonio`) sobre a **estrutura de layout do template Xintra** (`C:\projeto-angular\templates`), personalizado com a **paleta institucional do Governo do Estado de Mato Grosso (MT)** e atualizado para a **versão mais recente do Angular**.
+
+- **Escopo:** Exclusivamente Front-End SPA (Angular moderno, responsivo, tipado, seguro, integrado ao Back-End HATEOAS/JWT/ProblemDetail e pronto para mapas PostGIS/Leaflet, depreciação, inventário e prestação de contas TCE).
+- **Referências Obrigatórias para o Agente de IA:**
+  - **Back-End (Contratos reais e Swagger):** `C:\projeto-spring\e-patrimonio\gmontinny` (Documentação arquitetural em `docs\PLANO_MIGRACAO.md` e Swagger em `/swagger-ui.html`).
+  - **Layout e Fluxos do Sistema Legado:** `C:\projeto-eclipse\patrimonio\src\main\webapp\WEB-INF\jsp\` e `C:\projeto-eclipse\patrimonio\src\main\webapp\includes\navAdmin.jsp`.
+  - **Template Visual de Referência:** `C:\projeto-angular\templates\Xintra-Starterkit` (base limpa) e `C:\projeto-angular\templates\Xintra` (referência de páginas, componentes, dashboards, tabelas e mapas).
+
+---
+
+## 2. Regras Inegociáveis para Agentes de IA (Guardrails)
+
+1. **ANGULAR MAIS RECENTE & PROIBIÇÃO ABSOLUTA DE DOWNGRADE:**
+   - O projeto DEVE ser criado com a **versão estável mais recente do Angular** (`@angular/cli@latest` / **Angular 22.x** ou superior vigente no npm no momento da criação).
+   - **Nunca** fazer downgrade do Angular para a versão 18 do template `Xintra-Starterkit` (`package.json` original do template usa Angular 18.1.0).
+   - **Nunca** realizar downgrade de versões de pacotes core sem **autorização explícita do programador responsável**. Caso alguma biblioteca legada do template (ex.: `@asymmetrik/ngx-leaflet`, `@angular/fire`, `ngx-editor`, wrappers antigos) seja incompatível com o Angular mais recente, **não fazer downgrade do Angular**: remover a lib desnecessária ou substituir por alternativa nativa/compatível (ex.: Leaflet direto em componente Standalone + Signals).
+2. **Migração Limpa do Template Xintra (Sem Lixo de Demo):**
+   - Portar do `Xintra-Starterkit` **apenas** o sistema visual (SCSS/CSS, ícones, fontes, imagens, `main-layout`, `authentication-layout`, `header`, `sidebar`, `footer`, `switcher` e componentes de UI realmente necessários).
+   - **Remover obrigatoriamente:** `@angular/fire` / Firebase, `prismData`, componentes de demo (`crypto`, `e-commerce`, `crm`, `sales`, `hrm`) e dependências não utilizadas.
+3. **Angular Moderno (Boas Práticas Obrigatórias):**
+   - 100% **Standalone Components** (sem `NgModule` para novas telas).
+   - Uso de **Signals** (`signal`, `computed`, `effect`, `input()`, `output()`) para estado reativo de UI e sessão.
+   - Nova sintaxe de control flow (`@if`, `@for`, `@switch`, `@defer`) e **Lazy Loading** por feature nas rotas.
+   - `HttpClient` com **Functional Interceptors** (`provideHttpClient(withInterceptors([...]))`) e **Functional Route Guards** (`CanActivateFn`).
+   - **Reactive Forms** fortemente tipados (`FormGroup`, `FormControl`, `NonNullableFormBuilder`) espelhando todas as regras de Bean Validation do Back-End.
+4. **Fidelidade aos Contratos do Back-End:**
+   - Consumir payloads **HATEOAS (HAL)** (`_embedded`, `_links`), tratar erros **RFC 9457 (`ProblemDetail`)** e respeitar estritamente o controle de concorrência otimista (`version`).
+   - **Nunca** enviar `usuarioId` manualmente em operações autenticadas (o Back-End extrai a autoria do JWT).
+   - **Nunca** oferecer botão de exclusão física (`DELETE`) para bens patrimoniais tombados (usar apenas fluxo formal de **Baixa**).
+5. **Segurança e Permissões:**
+   - Menu, rotas e botões de ação (`Inserir`, `Consultar`, `Alterar`, `Excluir`) devem obedecer rigorosamente às permissões do usuário autenticado (`auth_recurso` + `auth_permissao`).
+
+---
+
+## 3. Stack Tecnológica Alvo (Front-End)
+
+| Tecnologia | Papel na Arquitetura |
+| :--- | :--- |
+| **Angular (Latest — v22+)** | Framework SPA principal (Standalone Components, Signals, Control Flow, Lazy Routes). |
+| **TypeScript (Latest compatível)** | Tipagem estrita (`strict: true`) para DTOs, modelos HAL e formulários. |
+| **Template Xintra (SCSS + Bootstrap 5)** | Identidade visual, layout `main-layout` / `authentication-layout`, sidebar, topbar, tema claro/escuro e ícones (`Bootstrap Icons` / `Remix Icons` / `Tabler Icons`). |
+| **@ng-bootstrap/ng-bootstrap** *(ou Bootstrap 5 nativo compatível com Angular 22+)* | Modais (lookups/pesquisa), abas, dropdowns, paginação, offcanvas e tooltips. *(Validar versão compatível com Angular latest; não fazer downgrade do Angular.)* |
+| **Leaflet (`leaflet` + `@types/leaflet`)** | Mapas interativos em componente Standalone nativo (sem wrapper antigo) para georreferenciamento de `Locais`, `Bens Alocados` e trajetórias de `Transferências` (SRID 4326 / WGS 84). |
+| **ApexCharts (`apexcharts`)** | Gráficos do Dashboard (bens por secretaria/situação, curva de depreciação acumulada, progresso de inventário). |
+| **SweetAlert2 (`sweetalert2`) + Toasts Bootstrap** | Confirmações críticas (baixa, encerramento de inventário/termo, aceite/recusa de transferência) e feedback visual de sucesso/erro. |
+| **RxJS** | Fluxos HTTP, controle de refresh token concorrente, debounce de buscas/filtros. |
+| **Vitest / Karma-Jasmine** *(conforme padrão da CLI do Angular mais recente)* | Testes unitários de services, interceptors, guards, validadores e componentes críticos. |
+| **Docker + Nginx Alpine** | Build multi-stage e entrega SPA com variáveis de ambiente externalizadas em runtime. |
+
+---
+
+## 4. Mapeamento: Layout Legado + Template Xintra + Contratos do Back-End
+
+### 4.1 Padrão Visual (Xintra) × Produtividade do Legado (`C:\projeto-eclipse\patrimonio`)
+O sistema legado utilizava uma interface corporativa direta e ágil. O novo Front-End deve manter essa **ergonomia familiar** dentro da estética moderna do **Xintra**:
+
+| Aspecto no Legado (`C:\projeto-eclipse\patrimonio`) | Adaptação Moderna no Xintra (`e-patrimonio`) |
+| :--- | :--- |
+| `index/login.jsp` (CPF + Senha + Esqueceu Senha) | `authentication-layout` do Xintra com formulário CPF (com máscara `000.000.000-00` enviando valor compatível com o Back-End) + Senha + toggle mostrar senha + tratamento de `401` e `429`. |
+| `includes/navAdmin.jsp` (Menu dinâmico por perfil/tabela + dropdown de usuário "Meu Cadastro" e "Logout") | `app-sidebar` + `app-header` do Xintra: menu lateral dinâmico organizado por domínio e filtrado pelas permissões do usuário; menu do usuário no header com avatar, nome, **Meu Cadastro**, **Alterar Senha** e **Logout**. |
+| `patrimonio/cadastro.jsp` (Painel com barra de botões flutuantes: Grid, Salvar, Limpar, Imprimir, Cadastrar + alertas de sucesso/erro) | Header da página (`page-header-breadcrumb`) com barra de ações padronizada (**Listagem/Grid**, **Novo**, **Salvar**, **Limpar**, **Exportar/Imprimir**) + Banner/Toast RFC 9457. |
+| `patrimonio/dados.jsp` (Seleção hierárquica `Secretaria → Setor → Local`, `Grupo → Subgrupo → Material`, `Marca → Modelo`, `Fornecedor` via código + botão de busca em modal) | Componente reutilizável **`app-lookup-select`** com busca digitável (autocomplete) + botão de lupa que abre **Modal de Pesquisa** paginado/filtrável, mantendo seleção em cascata (`Ente → UG → Secretaria → Setor → Local` e `Grupo → Subgrupo → Material`). |
+| Botão **Gerar** no Nº Patrimônio (`btnGeraUUID`) + Serial em uppercase + Upload de foto/anexos | Input group com botão **Gerar Código/UUID**, transformação automática para uppercase no Serial, preview de imagem/anexos e componente de mapa para coordenadas. |
+| Relatórios Jasper (`patrimonio_analitico`, `sintetico`, `simplificado`, `transferencia_*`, `baixa_*`) | Central de Relatórios e visualização imprimível (`window.print()` / PDF / CSV) para espelhos de bens, termos de responsabilidade, extratos de depreciação, movimentações, baixas e conciliação de inventário. |
+
+### 4.2 Identidade Visual — Cores Institucionais do Governo do Estado de Mato Grosso (MT)
+Substituir integralmente a paleta padrão roxa/índigo do template Xintra (`--primary-rgb: 92, 103, 247`) pelas **cores oficiais do Governo do Estado de Mato Grosso**, aplicando-as via arquivo dedicado de sobrescrita de variáveis CSS (`src/styles/_theme-mt.scss`) sobre o `:root` de `_variables.scss`:
+
+| Papel Visual | Cor / Referência MT | Hexadecimal | Variável CSS no Xintra | Uso Recomendado |
+| :--- | :--- | :--- | :--- | :--- |
+| **Primária (Institucional)** | **Azul Institucional MT** *(Manual GCOM / Pantone 2758C)* | `#1B3281` | `--primary-rgb: 27, 50, 129` | Sidebar/Cabeçalho institucional, botões primários, links ativos, ícones de destaque, cabeçalho do Login. |
+| **Secundária / Sucesso** | **Verde Mato Grosso** *(Bandeira MT)* | `#008B47` | `--secondary-rgb: 0, 139, 71`<br>`--success-rgb: 0, 139, 71` | Ações secundárias, badges de bem `ATIVO` / validado, confirmações de gravação e sucesso. |
+| **Destaque / Alerta** | **Amarelo / Dourado MT** *(Estrela da Bandeira MT)* | `#F2C200` | `--warning-rgb: 242, 194, 0` | Alertas, transferências `EM_TRANSITO`, pendências/divergências de inventário e frisos sutis *(sempre com texto escuro `#231F20` para contraste WCAG AA)*. |
+| **Texto Principal / Neutro** | **Grafite Institucional MT** *(Manual GCOM)* | `#231F20` | `--default-text-color: #231f20` | Tipografia principal, títulos de formulários, tabelas e documentos/termos imprimíveis. |
+| **Fundos e Superfícies** | **Branco e Cinza Claro Institucional** | `#FFFFFF` / `#F4F6FA` | `--body-bg-rgb: 244, 246, 250`<br>`--header-bg: #ffffff` | Fundo de página sóbrio e cards brancos de alta legibilidade; sidebar padrão em Azul Institucional (`#1B3281` com texto/ícones brancos) ou tema claro com destaque em `#1B3281`. |
+| **Erro / Crítico** | **Vermelho Semântico** | `#C62828` | `--danger-rgb: 198, 40, 40` | Erros `ProblemDetail`, validações inválidas, baixas, recusas e críticas bloqueantes do APLIC. |
+
+- **Diretriz de Sobriedade Governamental e Acessibilidade:**
+  - Evitar gradientes neon/roxo do tema original do Xintra (`--primary-tint1-rgb` / `--primary-tint2-rgb` devem ser harmonizados com variações de azul institucional `#2A48A8`, verde `#00A859` e dourado `#F2C200`).
+  - Garantir relação de contraste mínima **WCAG 2.1 AA** em botões, badges, sidebar, tabelas e gráficos (ApexCharts configurado com a mesma paleta institucional).
+  - Centralizar todas as cores em **CSS Custom Properties** para manter **Governo de MT** como tema padrão e permitir troca dinâmica por `Ente` em implantações Multi-UF sem alterar componentes.
+
+---
+
+### 4.3 Estrutura de Arquitetura do Projeto Angular (Feature-Based)
+
+```text
+C:\projeto-angular\e-patrimonio\
+├── public/
+│   └── assets/                  # Assets migrados do Xintra (scss, css, images, icon-fonts)
+├── src/
+│   ├── app/
+│   │   ├── core/
+│   │   │   ├── auth/            # AuthService (Signals), TokenStorage, authGuard, permissionGuard
+│   │   │   ├── http/            # jwtInterceptor, refreshTokenInterceptor, problemDetailInterceptor, hal.model.ts
+│   │   │   ├── config/          # Runtime config (API_URL), environment
+│   │   │   └── services/        # ToastService, ConfirmDialogService, NavigationService (menu dinâmico)
+│   │   ├── layout/              # Shell portado do Xintra (main-layout, auth-layout, header, sidebar, footer, switcher)
+│   │   ├── shared/
+│   │   │   ├── components/      # PageHeader, DataTable, LookupModal, MapPicker (Leaflet), StatusBadge, ProblemAlert
+│   │   │   ├── directives/      # HasPermissionDirective (*appHasPermission), UppercaseDirective, CpfCnpjMask
+│   │   │   ├── pipes/           # CpfPipe, CnpjPipe, BrlCurrencyPipe, YearMonthPipe
+│   │   │   └── validators/      # cpfValidator, cnpjValidator, coordenadaValidator, valorResidualValidator
+│   │   └── features/
+│   │       ├── auth/            # Login, Meu Cadastro, Troca de Senha, Erro 403/404
+│   │       ├── dashboard/       # Visão gerencial (KPIs, gráficos ApexCharts, mapa resumo Leaflet)
+│   │       ├── identidade/      # Usuários, Roles, Recursos e Matriz de Permissões
+│   │       ├── organizacao/     # Entes (Multi-UF), Unidades Gestoras, Secretarias, Setores, Locais (com Mapa)
+│   │       ├── catalogo/        # Grupos, Subgrupos, Materiais, Marcas, Modelos, Fornecedores
+│   │       ├── patrimonio/      # Bens Patrimoniais (Grid + Ficha em Abas), Transferências (Mapa + Aceite), Termos, Depreciação, Baixa
+│   │       ├── inventario/      # Inventário Físico-Financeiro Anual (Campanhas, Conferência, Divergências)
+│   │       ├── integracao-tce/  # Prestação de Contas (NACIONAL_MCASP + APLIC TCE-MT: Pré-validação, Remessas, XSD, Protocolo)
+│   │       └── relatorios/      # Relatórios Analíticos/Sintéticos e Impressão de Termos
+│   ├── environments/
+│   └── styles.scss
+├── proxy.conf.json              # Proxy /api -> http://localhost:8080 em desenvolvimento
+├── Dockerfile                   # Multi-stage Build Angular -> Nginx Alpine não-root
+└── PLANO_FRONTEND.md
+```
+
+---
+
+### 4.4 Mapa Completo de Integração com o Back-End (`/api/v1`)
+
+> **Nota sobre HAL/HATEOAS:** Coleções retornadas pelo Spring HATEOAS (`CollectionModel`) chegam no formato `{ "_embedded": { "<nomeLista>": [...] }, "_links": { "self": { "href": "..." } } }`. Criar um adaptador central `extractHalList<T>(response)` em `core/http/hal.model.ts` para nunca duplicar parsing nas features.
+
+| Módulo / Feature | Endpoints Back-End Já Disponíveis | Observações de Contrato e UI |
+| :--- | :--- | :--- |
+| **Autenticação** | `POST /api/v1/auth/login`<br>`POST /api/v1/auth/refresh`<br>`POST /api/v1/auth/logout` | Login com `{ cpf, password }`; retorna `{ accessToken, refreshToken, _links }`. Renovação automática em `401` com fila para requisições concorrentes. |
+| **Identidade & RBAC** | `GET/POST /api/v1/accounts`, `GET/PUT /api/v1/accounts/{id}`<br>`PUT /api/v1/accounts/{id}/password`, `PUT /api/v1/accounts/{id}/status`<br>`GET/POST/PUT/DELETE /api/v1/roles`<br>`GET/POST/PUT/DELETE /api/v1/recursos`<br>`GET/PUT/DELETE /api/v1/accounts/{userId}/permissoes/{recursoId}` | Matriz visual de permissões (`inserir`, `consultar`, `alterar`, `excluir`) por usuário × recurso. Enviar sempre `version` em atualizações/remoções. |
+| **Organização Pública (Multi-UF)** | `GET/POST /api/v1/patrimonio/entes`, `GET /api/v1/patrimonio/entes/{id}`<br>`GET/POST /api/v1/patrimonio/entes/{enteId}/unidades-gestoras`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/secretarias`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/setores`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/locais`<br>`PATCH /api/v1/catalogo/locais/{id}/coordenada` | Em **Locais**, integrar componente **Leaflet (`MapPicker`)** permitindo clicar no mapa ou digitar `latitude`/`longitude` (`[-90,90]` / `[-180,180]`) para georreferenciar via `PATCH /{id}/coordenada`. |
+| **Catálogos Auxiliares** | `GET/POST/PUT/DELETE /api/v1/catalogo/grupos`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/subgrupos`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/materiais`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/marcas`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/modelos`<br>`GET/POST/PUT/DELETE /api/v1/catalogo/fornecedores` | Fornecedor exige `cnpj` com 14 dígitos numéricos (`\d{14}` — aplicar máscara visual na UI e enviar apenas dígitos). Manter cascata `Grupo → Subgrupo → Material` e `Marca → Modelo`. |
+| **Bens Patrimoniais** | `GET/POST /api/v1/patrimonio/bens`<br>`GET/PUT /api/v1/patrimonio/bens/{id}` | Ficha do Bem estruturada em **Abas**: *Dados Gerais*, *Mapa / Localização*, *Transferências*, *Termos de Responsabilidade*, *Depreciação* e *Baixa*. **Não** expor botão de exclusão física para bens tombados. |
+| **Transferências (Mapa + Aceite)** | `GET/POST /api/v1/patrimonio/bens/{bemId}/transferencias`<br>`PATCH /api/v1/patrimonio/bens/{bemId}/transferencias/{transferenciaId}/receber?version=`<br>`PATCH /api/v1/patrimonio/bens/{bemId}/transferencias/{transferenciaId}/recusar?version=` | Exibir linha do tempo + mapa Leaflet traçando **Origem → Destino** com pinos diferenciados. Botões de **Aceitar/Receber** e **Recusar** visíveis quando `situacao === 'EM_TRANSITO'`. |
+| **Termos de Responsabilidade** | `GET/POST /api/v1/patrimonio/bens/{bemId}/termos`<br>`PATCH /api/v1/patrimonio/bens/{bemId}/termos/vigente/encerrar` | Vincular `guardiaoUserId` (lookup de usuários), exibir termo vigente em destaque, histórico de guardiões e layout imprimível do Termo de Responsabilidade. |
+| **Depreciação Patrimonial** | `GET/PUT /api/v1/patrimonio/bens/{bemId}/depreciacao/parametros`<br>`POST /api/v1/patrimonio/bens/{bemId}/depreciacao/apurar`<br>`GET /api/v1/patrimonio/bens/{bemId}/depreciacao/historico`<br>`GET /api/v1/patrimonio/bens/{bemId}/depreciacao/simulacao` | Validar na UI `valorResidual < valorAquisicao` e formato `YYYY-MM`. Exibir KPIs (Valor Aquisição, Depreciação Acumulada, Valor Contábil Líquido), tabela de lançamentos e gráfico ApexCharts da curva de depreciação (simulado × apurado). |
+| **Baixa Patrimonial** | `GET/POST /api/v1/patrimonio/bens/{bemId}/baixa` | Formulário modal/aba com confirmação forte (SweetAlert2): `modalidade`, `processoAdministrativo`, `laudoAta` e `valorContabilBaixado`. Bloquear edição/transferência/depreciação na UI quando `statusBaixa === true`. |
+| **Inventário Anual** | `POST /api/v1/patrimonio/inventarios`, `GET /api/v1/patrimonio/inventarios/{id}`<br>`PATCH /api/v1/patrimonio/inventarios/{id}/iniciar?version=`<br>`PATCH /api/v1/patrimonio/inventarios/{id}/encerrar`<br>`GET/POST /api/v1/patrimonio/inventarios/{id}/itens` | Tela de campanha com status (`PLANEJADO` → `EM_ANDAMENTO` → `ENCERRADO`), barra de progresso de conferência, lançamento rápido por número de patrimônio/leitor de código de barras e filtro de divergências. |
+| **Consultas Espaciais & TCE (Evolução Fases 7–9)** | Mapa global de bens por raio/área (Fase 7) + `/api/v1/integracao/tce/*` (`layouts`, `remessas/pre-validar`, `remessas`, `arquivo`, `protocolo` — Fase 9) | Preparar rotas e interfaces tipadas para ativar automaticamente conforme endpoints forem publicados no Swagger do Back-End (incluindo links `_links` das críticas do **APLIC TCE-MT**). |
+
+---
+
+### 4.5 Tratamento Padronizado de Erros (`ProblemDetail` — RFC 9457)
+O interceptor `problemDetailInterceptor` deve traduzir automaticamente todas as respostas de erro do Back-End:
+- **`401 Unauthorized`:** Tentar `refresh` silencioso uma única vez; se falhar, encerrar sessão e redirecionar para `/auth/login` preservando `returnUrl`.
+- **`403 Forbidden`:** Exibir toast "Você não possui permissão para esta operação" (sem deslogar o usuário).
+- **`404 Not Found`:** Exibir estado vazio amigável ou redirecionar com feedback claro.
+- **`409 Conflict` (`conflito-versao` ou `ja-cadastrado`):** Exibir modal/alerta claro; em `conflito-versao`, oferecer ação **"Recarregar dados mais recentes"**.
+- **`422 Unprocessable Entity` (`dados-invalidos` ou `operacao-invalida`):** Exibir `detail` e destacar os campos retornados na propriedade `campos` diretamente no formulário.
+- **`429 Too Many Requests`:** Ler cabeçalho `Retry-After` e exibir aviso de limite de requisições com contagem regressiva.
+
+---
+
+## 5. Etapas Ordenadas de Execução (Roadmap para Agentes)
+
+> **Instrução ao Agente:** Execute as fases em ordem. Valide `ng build` e testes ao final de cada fase. Nunca faça downgrade da versão mais recente do Angular. Sempre confira os DTOs exatos no Swagger ou nos controllers de `C:\projeto-spring\e-patrimonio\gmontinny\src\main\java\br\com\gmontinny\ports\http\`.
+
+### Fase 0 — Diagnóstico do Ambiente e Validação da Versão Mais Recente do Angular
+- **Ações:**
+  1. Verificar versões instaladas de Node.js, npm e Angular CLI; confirmar que o ambiente suporta a versão estável mais recente do Angular (**Angular 22.x+**).
+  2. Inspecionar os assets e componentes de layout de `C:\projeto-angular\templates\Xintra-Starterkit` e as telas de referência em `C:\projeto-eclipse\patrimonio\src\main\webapp\WEB-INF\jsp\`.
+  3. Validar a conectividade e o schema OpenAPI do Back-End (`http://localhost:8080/v3/api-docs`).
+- **Checkpoint:** Versão mais recente do Angular confirmada; plano de migração limpa de assets do Xintra definido sem libs obsoletas.
+
+### Fase 1 — Bootstrap do Projeto Angular Latest + Shell Visual Xintra
+- **Ações:**
+  1. Criar o projeto Angular na versão mais recente em `C:\projeto-angular\e-patrimonio` (SCSS, Routing, Standalone, strict TypeScript).
+  2. Configurar `proxy.conf.json` redirecionando `/api` para o Back-End local (`http://localhost:8080`) e `environments/` (`environment.ts` / `environment.development.ts`).
+  3. Portar do `Xintra-Starterkit` apenas os estilos (`public/assets/scss`, ícones, imagens, variáveis de tema), aplicar a **paleta oficial do Governo do Estado de Mato Grosso** em `src/styles/_theme-mt.scss` (sobrescrevendo `--primary-rgb`, `--secondary-rgb`, `--warning-rgb`, `--success-rgb`, `--danger-rgb` e `--default-text-color` do Xintra, removendo os tons roxos/neon padrão) e reconstruir o shell em **Standalone Components + Signals**:
+     - `MainLayoutComponent` (`Header`, `Sidebar`, `Footer`, `Switcher`, `TapToTop`).
+     - `AuthenticationLayoutComponent` (para Login e páginas de erro 403/404).
+  4. Instalar e validar compatibilidade com Angular latest: Bootstrap 5 / `@ng-bootstrap/ng-bootstrap` (ou componentes Bootstrap 5 compatíveis), `leaflet` + `@types/leaflet`, `apexcharts`, `sweetalert2`.
+- **Checkpoint:** `ng serve` e `ng build` compilando sem erros e sem warnings críticos, exibindo o shell Xintra limpo (sem Firebase e sem páginas demo).
+
+### Fase 2 — Core HTTP, Autenticação JWT/Refresh, RBAC e Tratamento RFC 9457
+- **Ações:**
+  1. Implementar `hal.model.ts` (`HalResource<T>`, `HalCollection<T>`, `extractHalList`) e `problem-detail.model.ts`.
+  2. Implementar `AuthService` com **Signals** (`isAuthenticated`, `currentUser`, `permissions`, `hasPermission(recurso, operacao)`), integrando `/api/v1/auth/login`, `/refresh` e `/logout`.
+  3. Implementar Functional Interceptors:
+     - `jwtInterceptor` (anexa Bearer token).
+     - `refreshTokenInterceptor` (trata `401` com fila concorrente para refresh único).
+     - `problemDetailInterceptor` (tratamento global de `403`, `409`, `422`, `429` + `Retry-After`).
+  4. Implementar `authGuard`, `permissionGuard` e diretiva `*appHasPermission="'patrimonio:CREATE'"`.
+  5. Criar tela de **Login** (fiel ao legado: CPF + Senha, no `authentication-layout` do Xintra), página **Meu Cadastro / Alterar Senha**, páginas **403 / 404** e **Sidebar Dinâmica** alimentada pelas permissões do usuário.
+- **Checkpoint:** Login real com CPF+senha, refresh automático ao expirar token, logout revogando token no Back-End e bloqueio de rotas/botões sem permissão validados.
+
+### Fase 3 — Biblioteca de Componentes Compartilhados (Design System e-Patrimônio)
+- **Ações:**
+  1. Criar `PageHeaderComponent` (título, breadcrumb, barra de botões estilo legado: Grid/Novo/Salvar/Limpar/Imprimir).
+  2. Criar `DataTableComponent` reutilizável (busca, ordenação, paginação client/server, estado vazio, loading skeleton, ações por linha condicionadas por permissão).
+  3. Criar `LookupFieldComponent` + `LookupModalComponent` (código + descrição + modal de pesquisa, preservando a agilidade do legado).
+  4. Criar `MapPickerComponent` e `MapViewerComponent` usando **Leaflet** nativo (clique para marcar ponto, busca de coordenadas, exibição de múltiplos marcadores e linha Origem → Destino para transferências).
+  5. Criar máscaras/pipes/validadores BR (`CPF`, `CNPJ`, moeda `R$`, `YearMonth`, coordenadas `SRID 4326`, `valorResidual < valorAquisicao`).
+- **Checkpoint:** Componentes compartilhados testados unitariamente e prontos para reuso em todas as features.
+
+### Fase 4 — Identidade, Organização Pública (Multi-UF) e Catálogos Auxiliares
+- **Ações:**
+  1. **Identidade:** CRUD completo de Usuários (`/accounts`, status, troca de senha), Roles (`/roles`), Recursos (`/recursos`) e **Matriz de Permissões** (`/accounts/{userId}/permissoes`).
+  2. **Organização Multi-Ente:** CRUD de Entes (`/patrimonio/entes`), Unidades Gestoras (`/entes/{id}/unidades-gestoras`), Secretarias, Setores e **Locais com Georreferenciamento no Mapa (`MapPicker` + `PATCH /coordenada`)**.
+  3. **Catálogos:** CRUD de Grupos, Subgrupos (vinculado a Grupo), Materiais (vinculado a Subgrupo), Marcas, Modelos (vinculado a Marca) e Fornecedores (com validação de CNPJ e endereço).
+- **Checkpoint:** Todos os cadastros base operando com `version` (concorrência otimista), validações reativas, mensagens `ProblemDetail` e controle de permissão.
+
+### Fase 5 — Núcleo de Patrimônio (Bens, Mapa, Transferências, Termos, Depreciação e Baixa)
+- **Ações:**
+  1. **Bens Patrimoniais:** Grid filtrável + Formulário completo (com botão **Gerar Código**, Serial uppercase, seletores em cascata `Ente → UG → Secretaria → Setor → Local`, `Grupo → Subgrupo → Material`, `Marca → Modelo`, `Fornecedor`, imagem e mapa).
+  2. **Ficha Detalhada do Bem (Abas no padrão Xintra):**
+     - *Aba Dados Gerais* (edição com `version`, bloqueada se `statusBaixa === true`).
+     - *Aba Mapa / Localização* (visualização no Leaflet + coordenadas atuais).
+     - *Aba Transferências* (nova transferência com destino + ponto no mapa, histórico visual com rota Origem → Destino e botões **Receber** / **Recusar** para transferências `EM_TRANSITO`).
+     - *Aba Termos de Responsabilidade* (emissão para guardião, termo vigente, encerramento e botão **Imprimir Termo**).
+     - *Aba Depreciação* (configuração de parâmetros, cards de resumo financeiro, gráfico ApexCharts de simulação × apurado, tabela de histórico e botão **Apurar Competência**).
+     - *Aba Baixa Patrimonial* (registro formal com modalidade, processo administrativo, laudo/ata, valor contábil baixado e confirmação via SweetAlert2).
+- **Checkpoint:** Ciclo de vida completo do bem patrimonial executável na interface sem erros de contrato ou inconsistência de estado.
+
+### Fase 6 — Inventário Anual, Dashboard Gerencial e Relatórios
+- **Ações:**
+  1. **Inventário Físico-Financeiro:** Criação de campanha por UG/exercício/portaria, iniciar/encerrar, tela ágil de conferência *in loco* de itens (`ENCONTRADO`, `NAO_LOCALIZADO`, `OUTRO_SETOR`, `SEM_TOMBAMENTO`), painel de divergências e resumo de conciliação.
+  2. **Dashboard Principal (Xintra):** KPIs (total de bens ativos/baixados, valor contábil líquido, depreciação acumulada, transferências pendentes de aceite, inventários abertos), gráficos ApexCharts e mapa geral dos bens alocados em Leaflet.
+  3. **Central de Relatórios:** Espelhos imprimíveis / exportação CSV (Patrimônio Analítico/Sintético/Simplificado, Transferências, Baixas, Extrato de Depreciação e Termo de Responsabilidade).
+- **Checkpoint:** Dashboard, inventário e relatórios renderizando dados reais da API e responsivos em desktop e tablet.
+
+### Fase 7 — Módulo de Prestação de Contas (TCEs — Padrão Nacional MCASP + APLIC TCE-MT)
+- **Ações:**
+  1. Criar feature `integracao-tce` pronta para consumir os endpoints da Fase 9 do Back-End (`/api/v1/integracao/tce/*`):
+     - Seletor de Ente/UG, competência, tipo de carga e layout (`MT_APLIC`, `NACIONAL_MCASP`).
+     - Painel de **Pré-Validação** listando erros/alertas com navegação direta para o bem/movimentação inconsistente via `_links` HATEOAS.
+     - Geração e download seguro de pacote XML/ZIP (exibindo status de validação XSD e hash SHA-256).
+     - Registro de protocolo de envio/aceite e histórico de remessas/retificadoras.
+- **Checkpoint:** Fluxo de pré-validação, geração, download e protocolo integrado ao Back-End sem regras estaduais hardcoded no Front-End.
+
+### Fase 8 — Qualidade, Performance, Docker e Entrega Final
+- **Ações:**
+  1. Criar `Dockerfile` multi-stage (Node LTS build → Nginx Alpine não-root) com `nginx.conf` configurado para SPA fallback (`try_files $uri $uri/ /index.html`) e injeção de `API_URL` via variável de ambiente em runtime (`env.js` / `envsubst`).
+  2. Revisar acessibilidade (labels, contraste, foco, navegação por teclado), responsividade (desktop/tablet/mobile), bundle size (lazy loading e remoção total de código não utilizado do Xintra).
+  3. Executar suíte completa de testes unitários e validação end-to-end contra o Back-End rodando via Docker Compose.
+  4. Confirmar que **nenhum downgrade** foi realizado na versão do Angular ou do ecossistema.
+
+---
+
+## 6. Checklist de Aceite por Tela / Feature (Autoavaliação do Agente)
+Antes de considerar qualquer tela ou feature concluída, o agente deve verificar:
+- [ ] Usa **Angular mais recente** (Standalone Components, Signals, `@if`/`@for`, Lazy Loading) sem downgrade?
+- [ ] Segue fielmente o layout visual do **Xintra** personalizado com as **cores do Governo do Estado de MT** (`#1B3281`, `#008B47`, `#F2C200`, `#231F20`, contraste WCAG AA) e preserva a produtividade/fluxos do sistema legado?
+- [ ] Consome os endpoints reais do Back-End tratando respostas **HAL/HATEOAS** (`_embedded` / `_links`)?
+- [ ] Envia `version` corretamente em `PUT`/`PATCH`/`DELETE` e trata conflito `409` com opção de recarregar?
+- [ ] Valida todos os campos via **Reactive Forms** e exibe erros `422` (`ProblemDetail.campos`) de forma clara?
+- [ ] Respeita as permissões do usuário (`*appHasPermission` e `permissionGuard`) ocultando/bloqueando ações não autorizadas?
+- [ ] Não envia `usuarioId` forjado no payload e não oferece exclusão física de bem patrimonial tombado?
+- [ ] Para telas com mapa, utiliza **Leaflet** nativo validando coordenadas `SRID 4326`?
+- [ ] Responsivo, acessível e compilando sem erros (`ng build` + testes passando)?

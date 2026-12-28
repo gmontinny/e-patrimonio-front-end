@@ -1,0 +1,115 @@
+@use './styles/theme-mt';
+
+/* Ajustes globais limpos do e-Patrimônio */
+a {
+  cursor: pointer;
+}
+
+.main-sidebar {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
+.main-sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.main-sidebar::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.28);
+  border-radius: 3px;
+}
+
+[data-menu-styles='light'] .main-sidebar {
+  scrollbar-color: rgba(27, 50, 129, 0.25) transparent;
+}
+
+/* Lockup institucional do Brasão MT + e-Patrimônio */
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  line-height: 1.15;
+}
+
+.brand-crest {
+  width: 2.35rem;
+  height: 2.35rem;
+  object-fit: contain;
+  flex-shrink: 0;
+  border: 1px solid rgba(242, 194, 0, 0.55);
+}
+
+.brand-crest--sm {
+  width: 2rem;
+  height: 2rem;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.brand-title {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--mt-blue);
+}
+
+.brand-subtitle {
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--mt-green);
+}
+
+[data-menu-styles='color'] .app-sidebar .main-sidebar-header,
+[data-menu-styles='dark'] .app-sidebar .main-sidebar-header,
+[data-header-styles='color'] .app-header,
+[data-header-styles='dark'] .app-header,
+[data-theme-mode='dark'] .app-header {
+  .brand-title {
+    color: #ffffff;
+  }
+
+  .brand-subtitle {
+    color: #f2c200;
+  }
+}
+
+/* Quando a barra lateral está recolhida (icon-overlay), exibe apenas o Brasão */
+[data-toggled='icon-overlay-close']:not([data-icon-overlay='open']) .app-sidebar .main-sidebar-header {
+  .brand-text {
+    display: none;
+  }
+}
+
+.app-sidebar .main-sidebar-header .header-logo img.brand-crest {
+  height: 2.35rem;
+  width: 2.35rem;
+}
+
+.app-header .horizontal-logo .header-logo img.brand-crest {
+  height: 2rem;
+  width: 2rem;
+}
+
+/* Print helpers para Termos e Relatórios */
+@media print {
+  .app-header,
+  .app-sidebar,
+  .footer,
+  .scrollToTop,
+  #responsive-overlay,
+  .no-print {
+    display: none !important;
+  }
+
+  .main-content.app-content {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}

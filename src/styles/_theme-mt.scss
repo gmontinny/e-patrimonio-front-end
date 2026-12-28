@@ -1,0 +1,225 @@
+/* ==========================================================================
+   Identidade Visual Institucional — Governo do Estado de Mato Grosso (MT)
+   Sobrescrita das CSS Custom Properties do template Xintra (WCAG 2.1 AA)
+   ========================================================================== */
+
+:root {
+  /* Paleta Oficial MT */
+  --mt-blue: #1b3281;
+  --mt-blue-hover: #142666;
+  --mt-blue-light: #2a48a8;
+  --mt-green: #008b47;
+  --mt-green-light: #00a859;
+  --mt-gold: #f2c200;
+  --mt-graphite: #231f20;
+  --mt-danger: #c62828;
+
+  /* Mapeamento para variáveis Xintra */
+  --body-bg-rgb: 244, 246, 250;
+  --primary-rgb: 27, 50, 129;
+  --primary-tint1-rgb: 42, 72, 168;
+  --primary-tint2-rgb: 0, 168, 89;
+  --primary-tint3-rgb: 242, 194, 0;
+  --secondary-rgb: 0, 139, 71;
+  --success-rgb: 0, 139, 71;
+  --warning-rgb: 242, 194, 0;
+  --danger-rgb: 198, 40, 40;
+  --info-rgb: 2, 119, 189;
+  --purple-rgb: 27, 50, 129;
+
+  --default-body-bg-color: rgb(var(--body-bg-rgb));
+  --primary-color: rgb(var(--primary-rgb));
+  --primary-tint1-color: rgb(var(--primary-tint1-rgb));
+  --primary-tint2-color: rgb(var(--primary-tint2-rgb));
+  --primary-tint3-color: rgb(var(--primary-tint3-rgb));
+  --primary-border: rgb(var(--primary-rgb));
+  --primary01: rgba(var(--primary-rgb), 0.1);
+  --primary02: rgba(var(--primary-rgb), 0.2);
+  --primary03: rgba(var(--primary-rgb), 0.3);
+  --primary04: rgba(var(--primary-rgb), 0.4);
+  --primary05: rgba(var(--primary-rgb), 0.5);
+  --primary06: rgba(var(--primary-rgb), 0.6);
+  --primary07: rgba(var(--primary-rgb), 0.7);
+  --primary08: rgba(var(--primary-rgb), 0.8);
+  --primary09: rgba(var(--primary-rgb), 0.9);
+  --primary005: rgba(var(--primary-rgb), 0.05);
+
+  --default-text-color: #231f20;
+  --text-muted: #556170;
+  --header-bg: #ffffff;
+  --header-prime-color: #231f20;
+  --header-border-color: #e2e8f0;
+  --default-border: #e5eaf2;
+  --bootstrap-card-border: #e5eaf2;
+  --input-border: #cfd8e3;
+
+  /* Bootstrap 5 alignment */
+  --bs-primary: #1b3281;
+  --bs-primary-rgb: 27, 50, 129;
+  --bs-secondary: #008b47;
+  --bs-secondary-rgb: 0, 139, 71;
+  --bs-success: #008b47;
+  --bs-success-rgb: 0, 139, 71;
+  --bs-warning: #f2c200;
+  --bs-warning-rgb: 242, 194, 0;
+  --bs-danger: #c62828;
+  --bs-danger-rgb: 198, 40, 40;
+  --bs-body-color: #231f20;
+  --bs-body-bg: #f4f6fa;
+}
+
+/* Modo escuro harmonizado com a paleta MT */
+[data-theme-mode='dark'] {
+  --body-bg-rgb: 18, 22, 32;
+  --body-bg-rgb2: 26, 32, 46;
+  --default-text-color: rgba(255, 255, 255, 0.9);
+  --text-muted: rgba(255, 255, 255, 0.65);
+  --primary-rgb: 66, 102, 204;
+  --secondary-rgb: 0, 168, 89;
+  --success-rgb: 0, 168, 89;
+  --danger-rgb: 229, 72, 77;
+  --bs-body-color: rgba(255, 255, 255, 0.9);
+  --bs-body-bg: rgb(26, 32, 46);
+}
+
+/* Sidebar Institucional Azul MT (#1B3281) com contraste WCAG AA */
+[data-menu-styles='color'] {
+  --menu-bg: #1b3281;
+  --menu-prime-color: rgba(255, 255, 255, 0.86);
+  --menu-border-color: rgba(255, 255, 255, 0.14);
+
+  .app-sidebar {
+    background: #1b3281;
+
+    .main-sidebar-header {
+      background: #152869;
+      border-block-end: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .slide__category {
+      color: rgba(242, 194, 0, 0.92);
+      opacity: 1;
+      font-weight: 600;
+    }
+
+    .side-menu__item {
+      color: rgba(255, 255, 255, 0.88);
+      padding: 0.6rem 0.9rem;
+
+      .side-menu__label {
+        font-size: 0.8125rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .side-menu__angle {
+        inset-inline-end: 0.75rem;
+      }
+
+      .side-menu__label,
+      .side-menu__icon,
+      .side-menu__angle {
+        color: rgba(255, 255, 255, 0.88);
+      }
+
+      &:hover {
+        background-color: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+
+        .side-menu__label,
+        .side-menu__icon,
+        .side-menu__angle {
+          color: #ffffff;
+        }
+      }
+
+      &.active {
+        background-color: rgba(255, 255, 255, 0.16);
+        color: #ffffff;
+        border-inline-start: 3px solid #f2c200;
+        border-start-start-radius: 0.25rem;
+        border-end-start-radius: 0.25rem;
+
+        .side-menu__label,
+        .side-menu__icon,
+        .side-menu__angle {
+          color: #ffffff;
+          font-weight: 600;
+        }
+      }
+    }
+
+    .slide-menu.child1 .side-menu__item,
+    .slide-menu.child2 .side-menu__item {
+      color: rgba(255, 255, 255, 0.82);
+
+      &:hover,
+      &.active {
+        color: #f2c200 !important;
+        border-inline-start: 0;
+      }
+    }
+  }
+}
+
+/* Contraste WCAG AA em alertas e badges amarelos (#F2C200) */
+.bg-warning,
+.badge.bg-warning,
+.btn-warning {
+  color: #231f20 !important;
+}
+
+.btn-warning:hover,
+.btn-warning:focus-visible {
+  background-color: #d9ae00 !important;
+  border-color: #d9ae00 !important;
+  color: #231f20 !important;
+}
+
+/* Botões institucionais sóbrios */
+.btn-primary {
+  background-color: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
+  color: #ffffff !important;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--mt-blue-hover) !important;
+    border-color: var(--mt-blue-hover) !important;
+  }
+}
+
+.btn-secondary,
+.btn-success {
+  background-color: var(--mt-green) !important;
+  border-color: var(--mt-green) !important;
+  color: #ffffff !important;
+
+  &:hover,
+  &:focus-visible {
+    background-color: #007039 !important;
+    border-color: #007039 !important;
+  }
+}
+
+/* Friso institucional sutil no topo do cabeçalho */
+.app-header {
+  border-block-start: 3px solid var(--mt-blue);
+}
+
+/* Foco visível acessível para navegação por teclado */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--mt-gold);
+  outline-offset: 2px;
+}
+
+/* Faixa institucional discreta (bandeira MT: Azul / Verde / Dourado) */
+.mt-accent-bar {
+  height: 4px;
+  width: 100%;
+  background: linear-gradient(90deg, #1b3281 0%, #1b3281 55%, #008b47 55%, #008b47 82%, #f2c200 82%, #f2c200 100%);
+}
