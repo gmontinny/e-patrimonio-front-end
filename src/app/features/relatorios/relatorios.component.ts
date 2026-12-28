@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,400 +7,806 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { finalize, forkJoin, of } from 'rxjs';
+import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { Observable, finalize, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
+import {
+  ParsedProblemDetail,
+  parseBlobHttpError,
+} from '../../core/http/problem-detail.model';
+import { ToastService } from '../../core/services/toast.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
-import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
-import { FornecedorItem, MaterialItem, ModeloItem } from '../catalogo/catalogo.model';
-import { CatalogoService } from '../catalogo/catalogo.service';
-import { LocalItem } from '../organizacao/organizacao.model';
+import { ProblemAlertComponent } from '../../shared/components/problem-alert/problem-alert.component';
+import { InventarioService } from '../inventario/inventario.service';
+import {
+  EnteItem,
+  LocalItem,
+  SecretariaItem,
+  SetorItem,
+  UnidadeGestoraItem,
+} from '../organizacao/organizacao.model';
 import { OrganizacaoService } from '../organizacao/organizacao.service';
-import { BemItem } from '../patrimonio/patrimonio.model';
-import { PatrimonioService } from '../patrimonio/patrimonio.service';
-import { downloadCsvFile } from './csv-export.util';
+import { MODALIDADES_BAIXA } from '../patrimonio/patrimonio.model';
+import {
+  FormatoRelatorio,
+  RelatorioFileResult,
+} from './relatorio.model';
+import { RelatorioService } from './relatorio.service';
 
-export type RelatorioKind =
-  | 'analitico'
-  | 'sintetico-local'
-  | 'simplificado'
-  | 'baixados'
-  | 'locais-geo';
+export type RelatorioCatalogId =
+  | 'patrimonio-analitico'
+  | 'patrimonio-sintetico'
+  | 'patrimonio-simplificado'
+  | 'transferencias-analitico'
+  | 'transferencias-sintetico'
+  | 'baixas-analitico'
+  | 'baixas-sintetico'
+  | 'depreciacao-pcasp'
+  | 'inventario-conclusivo'
+  | 'termo-responsabilidade'
+  | 'termo-transferencia';
 
-interface SinteticoLocalRow {
-  readonly local: string;
-  readonly ativos: number;
-  readonly inativos: number;
-  readonly baixados: number;
-  readonly total: number;
+interface RelatorioCardDef {
+  readonly id: RelatorioCatalogId;
+  readonly category: 'Patrimônio' | 'Movimentações & Baixas' | 'Contábil & Fechamento' | 'Termos Individuais';
+  readonly title: string;
+  readonly description: string;
+  readonly icon: string;
+  readonly badge: string;
 }
+
+const RELATORIO_CARDS: readonly RelatorioCardDef[] = [
+  {
+    id: 'patrimonio-analitico',
+    category: 'Patrimônio',
+    title: 'Patrimônio Analítico',
+    description: 'Relação completa (A4 Paisagem) com tombamento, material, modelo, local, situação e conta PCASP.',
+    icon: 'ri-file-list-3-line',
+    badge: 'A4 Paisagem',
+  },
+  {
+    id: 'patrimonio-sintetico',
+    category: 'Patrimônio',
+    title: 'Patrimônio Sintético',
+    description: 'Consolidação quantitativa e financeira agrupada por Secretaria e Setor.',
+    icon: 'ri-bar-chart-grouped-line',
+    badge: 'Consolidado',
+  },
+  {
+    id: 'patrimonio-simplificado',
+    category: 'Patrimônio',
+    title: 'Patrimônio Simplificado',
+    description: 'Listagem rápida de campo para conferência física por unidade ou local.',
+    icon: 'ri-list-check-2',
+    badge: 'Campo',
+  },
+  {
+    id: 'transferencias-analitico',
+    category: 'Movimentações & Baixas',
+    title: 'Transferências Analítico',
+    description: 'Histórico detalhado de movimentações entre locais físicos por período, bem ou local.',
+    icon: 'ri-truck-line',
+    badge: 'Detalhado',
+  },
+  {
+    id: 'transferencias-sintetico',
+    category: 'Movimentações & Baixas',
+    title: 'Transferências Sintético',
+    description: 'Resumo consolidado por local de destino e situação (Em Trânsito, Recebida, Recusada).',
+    icon: 'ri-route-line',
+    badge: 'Resumo',
+  },
+  {
+    id: 'baixas-analitico',
+    category: 'Movimentações & Baixas',
+    title: 'Baixas Analítico',
+    description: 'Relação oficial de bens baixados com processo administrativo, laudo/ata e valor contábil.',
+    icon: 'ri-delete-bin-6-line',
+    badge: 'Legal',
+  },
+  {
+    id: 'baixas-sintetico',
+    category: 'Movimentações & Baixas',
+    title: 'Baixas Sintético',
+    description: 'Consolidação de bens baixados por modalidade legal (Leilão, Doação, Sinistro, etc.).',
+    icon: 'ri-pie-chart-2-line',
+    badge: 'Por Modalidade',
+  },
+  {
+    id: 'depreciacao-pcasp',
+    category: 'Contábil & Fechamento',
+    title: 'Depreciação por Conta PCASP',
+    description: 'Demonstrativo NBC TSP 07 / MCASP / FIPLAN consolidando aquisição, depreciação e valor líquido.',
+    icon: 'ri-line-chart-line',
+    badge: 'NBC TSP 07',
+  },
+  {
+    id: 'inventario-conclusivo',
+    category: 'Contábil & Fechamento',
+    title: 'Inventário Conclusivo',
+    description: 'Relatório oficial de encerramento do inventário anual com indicadores e assinaturas da comissão.',
+    icon: 'ri-clipboard-line',
+    badge: 'Comissão',
+  },
+  {
+    id: 'termo-responsabilidade',
+    category: 'Termos Individuais',
+    title: 'Termo de Responsabilidade',
+    description: 'Termo individual conforme Decreto Estadual MT nº 194/2015 com dados do bem e guardião.',
+    icon: 'ri-file-shield-2-line',
+    badge: 'Decreto 194/2015',
+  },
+  {
+    id: 'termo-transferencia',
+    category: 'Termos Individuais',
+    title: 'Termo de Transferência',
+    description: 'Guia formal de movimentação com origem, destino, coordenadas e campos de assinatura.',
+    icon: 'ri-exchange-funds-line',
+    badge: 'Guia Oficial',
+  },
+];
 
 @Component({
   selector: 'app-relatorios',
   standalone: true,
-  imports: [PageHeaderComponent, StatusBadgeComponent],
+  imports: [ReactiveFormsModule, PageHeaderComponent, ProblemAlertComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header
-      title="Central de Relatórios"
-      subtitle="Espelhos imprimíveis com timbrado oficial do Governo de MT e exportação CSV (Excel)"
+      title="Central de Relatórios Oficiais"
+      subtitle="Emissão de relatórios corporativos em PDF e Excel (XLSX) processados no servidor via JasperReports 7.x com identidade institucional do Governo de MT"
       [breadcrumbs]="[{ label: 'Controle & Relatórios' }, { label: 'Central de Relatórios' }]"
-      [showPrintButton]="true"
-      (printClick)="printReport()"
     >
-      <button type="button" class="btn btn-success btn-sm" (click)="exportCsv()" [disabled]="loading()">
-        <i class="ri-file-excel-2-line me-1" aria-hidden="true"></i> Exportar CSV
-      </button>
-      <button type="button" class="btn btn-light border btn-sm" (click)="loadAll()" [disabled]="loading()">
-        <i class="ri-refresh-line me-1" aria-hidden="true"></i> Atualizar
+      <button type="button" class="btn btn-light border btn-sm" (click)="loadCatalogs()" [disabled]="loadingCatalogs()">
+        <i class="ri-refresh-line me-1" aria-hidden="true"></i> Atualizar Filtros
       </button>
     </app-page-header>
 
-    <!-- Seleção de Relatório e Filtros -->
-    <div class="card custom-card mb-3 no-print">
-      <div class="card-body py-3">
-        <div class="row g-3 align-items-end">
-          <div class="col-md-5">
-            <label class="form-label fs-12 fw-semibold text-muted mb-1">Tipo de Relatório</label>
-            <select
-              class="form-select form-select-sm"
-              [value]="selectedReport()"
-              (change)="selectedReport.set($any($event.target).value)"
-            >
-              <option value="analitico">Patrimônio Analítico (Completo)</option>
-              <option value="sintetico-local">Patrimônio Sintético por Local</option>
-              <option value="simplificado">Patrimônio Simplificado / Conferência</option>
-              <option value="baixados">Relação de Bens Baixados</option>
-              <option value="locais-geo">Locais Georreferenciados (PostGIS SRID 4326)</option>
-            </select>
-          </div>
+    <app-problem-alert [problem]="problem()" (dismissed)="problem.set(null)" />
 
-          @if (selectedReport() !== 'locais-geo') {
-            <div class="col-md-4">
-              <label class="form-label fs-12 fw-semibold text-muted mb-1">Filtrar por Local</label>
-              <select
-                class="form-select form-select-sm"
-                [value]="filterLocalId() ?? ''"
-                (change)="onLocalFilter($event)"
-              >
-                <option value="">Todos os locais</option>
-                @for (loc of locais(); track loc.id) {
-                  <option [value]="loc.id">{{ loc.descricao }}</option>
-                }
-              </select>
+    <div class="row g-3">
+      <!-- Coluna Esquerda: Catálogo de Relatórios (Cards Xintra) -->
+      <div class="col-xl-7">
+        @for (group of groupedCards(); track group.category) {
+          <div class="mb-3">
+            <h2 class="fs-12 fw-bold text-uppercase text-muted mb-2 px-1">
+              {{ group.category }}
+            </h2>
+            <div class="row g-2">
+              @for (card of group.items; track card.id) {
+                <div class="col-md-6">
+                  <button
+                    type="button"
+                    class="card custom-card h-100 w-100 text-start mb-0 border transition-all"
+                    [class.border-primary]="selectedId() === card.id"
+                    [class.shadow-sm]="selectedId() === card.id"
+                    [class.bg-primary-transparent]="selectedId() === card.id"
+                    (click)="selectReport(card.id)"
+                  >
+                    <div class="card-body p-3">
+                      <div class="d-flex align-items-start gap-2">
+                        <span
+                          class="avatar avatar-sm rounded flex-shrink-0"
+                          [class.bg-primary]="selectedId() === card.id"
+                          [class.text-white]="selectedId() === card.id"
+                          [class.bg-primary-transparent]="selectedId() !== card.id"
+                          [class.text-primary]="selectedId() !== card.id"
+                        >
+                          <i [class]="card.icon + ' fs-16'" aria-hidden="true"></i>
+                        </span>
+                        <div class="flex-grow-1 min-w-0">
+                          <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                            <span class="fw-semibold fs-13 text-default text-truncate">
+                              {{ card.title }}
+                            </span>
+                            <span class="badge bg-light text-dark border fs-10 flex-shrink-0">
+                              {{ card.badge }}
+                            </span>
+                          </div>
+                          <p class="fs-11 text-muted mb-0 lh-sm">{{ card.description }}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              }
             </div>
-
-            <div class="col-md-3">
-              <label class="form-label fs-12 fw-semibold text-muted mb-1">Situação</label>
-              <select
-                class="form-select form-select-sm"
-                [value]="filterStatus()"
-                (change)="filterStatus.set($any($event.target).value)"
-              >
-                <option value="TODOS">Todas</option>
-                <option value="ATIVO">Ativos</option>
-                <option value="INATIVO">Inativos</option>
-                <option value="BAIXADO">Baixados</option>
-              </select>
-            </div>
-          }
-        </div>
-      </div>
-    </div>
-
-    <!-- Área Imprimível do Relatório -->
-    <div class="card custom-card mb-0">
-      <div class="card-body">
-        <div class="d-flex align-items-center justify-content-between border-bottom pb-3 mb-3 flex-wrap gap-2">
-          <div class="d-flex align-items-center gap-3">
-            <img
-              src="assets/images/brand-logos/brasao-mt.png"
-              alt="Brasão do Governo de Mato Grosso"
-              style="width: 48px; height: 48px"
-            />
-            <div>
-              <div class="fw-bold fs-15 text-primary">GOVERNO DO ESTADO DE MATO GROSSO</div>
-              <div class="fw-semibold fs-13">{{ reportTitle() }}</div>
-            </div>
-          </div>
-          <div class="text-end fs-12 text-muted">
-            <div>Sistema e-Patrimônio • NBC TSP 07 / MCASP</div>
-            <div>Emitido em: {{ generatedAt }}</div>
-          </div>
-        </div>
-
-        @if (loading()) {
-          <div class="text-center py-5 text-muted">
-            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-            Carregando dados do relatório...
-          </div>
-        } @else if (selectedReport() === 'sintetico-local') {
-          <div class="table-responsive">
-            <table class="table table-sm table-bordered align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th>Local de Alocação</th>
-                  <th class="text-end">Ativos</th>
-                  <th class="text-end">Inativos</th>
-                  <th class="text-end">Baixados</th>
-                  <th class="text-end">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (row of sinteticoPorLocal(); track row.local) {
-                  <tr>
-                    <td class="fw-medium">{{ row.local }}</td>
-                    <td class="text-end text-success fw-medium">{{ row.ativos }}</td>
-                    <td class="text-end">{{ row.inativos }}</td>
-                    <td class="text-end text-danger">{{ row.baixados }}</td>
-                    <td class="text-end fw-bold">{{ row.total }}</td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="5" class="text-center py-4 text-muted">Sem registros para exibir.</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else if (selectedReport() === 'locais-geo') {
-          <div class="table-responsive">
-            <table class="table table-sm table-bordered align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th>Código</th>
-                  <th>Descrição do Local</th>
-                  <th>Latitude</th>
-                  <th>Longitude</th>
-                  <th class="text-center">Georreferenciado</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (loc of locais(); track loc.id) {
-                  <tr>
-                    <td>{{ loc.id }}</td>
-                    <td class="fw-medium">{{ loc.descricao }}</td>
-                    <td>{{ loc.latitude ?? '—' }}</td>
-                    <td>{{ loc.longitude ?? '—' }}</td>
-                    <td class="text-center">
-                      <app-status-badge
-                        [status]="loc.latitude !== null && loc.latitude !== undefined ? 'ATIVO' : 'INATIVO'"
-                        [customLabel]="loc.latitude !== null && loc.latitude !== undefined ? 'Sim' : 'Pendente'"
-                      />
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="5" class="text-center py-4 text-muted">Nenhum local cadastrado.</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <div class="table-responsive">
-            <table class="table table-sm table-bordered align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th>Tombamento</th>
-                  <th>Material</th>
-                  @if (selectedReport() === 'analitico') {
-                    <th>Modelo</th>
-                    <th>Fornecedor</th>
-                  }
-                  <th>Serial</th>
-                  <th>Local</th>
-                  <th class="text-center">Situação</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (b of filteredBens(); track b.id) {
-                  <tr>
-                    <td class="fw-semibold">{{ b.id }}</td>
-                    <td>{{ materialName(b.materialId) }}</td>
-                    @if (selectedReport() === 'analitico') {
-                      <td>{{ modeloName(b.modeloId) }}</td>
-                      <td>{{ fornecedorName(b.fornecedorId) }}</td>
-                    }
-                    <td>{{ b.serial || '—' }}</td>
-                    <td>{{ localName(b.localId) }}</td>
-                    <td class="text-center">
-                      <app-status-badge [status]="b.statusBaixa ? 'BAIXADO' : b.situacao" />
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td [attr.colspan]="selectedReport() === 'analitico' ? 7 : 5" class="text-center py-4 text-muted">
-                      Nenhum bem patrimonial encontrado para os filtros aplicados.
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
           </div>
         }
+      </div>
+
+      <!-- Coluna Direita: Parâmetros Dinâmicos & Emissão -->
+      <div class="col-xl-5">
+        <div class="card custom-card sticky-xl-top" style="top: 84px">
+          <div class="card-header bg-primary text-white py-3">
+            <div class="d-flex align-items-center gap-2">
+              <i [class]="selectedCard().icon + ' fs-20'" aria-hidden="true"></i>
+              <div>
+                <h3 class="h6 mb-0 fw-semibold">{{ selectedCard().title }}</h3>
+                <div class="fs-11 opacity-75">{{ selectedCard().category }} • JasperReports 7.x</div>
+              </div>
+            </div>
+          </div>
+
+          <form [formGroup]="form" (ngSubmit)="emitir('PDF', true)" novalidate>
+            <div class="card-body">
+              <p class="fs-12 text-muted mb-3">{{ selectedCard().description }}</p>
+
+              <!-- Filtros: Patrimônio (Analítico / Sintético / Simplificado) -->
+              @if (isPatrimonioReport()) {
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Ente (para listar UGs)</label>
+                    <select class="form-select form-select-sm" formControlName="enteId" (change)="onEnteChange()">
+                      <option [ngValue]="null">Todos os entes</option>
+                      @for (e of entes(); track e.id) {
+                        <option [ngValue]="e.id">{{ e.nome }} ({{ e.uf }})</option>
+                      }
+                    </select>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Unidade Gestora</label>
+                    <select class="form-select form-select-sm" formControlName="unidadeGestoraId">
+                      <option [ngValue]="null">Todas as UGs</option>
+                      @for (ug of unidades(); track ug.id) {
+                        <option [ngValue]="ug.id">{{ ug.codigo }} — {{ ug.nome }}</option>
+                      }
+                    </select>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Secretaria</label>
+                    <select class="form-select form-select-sm" formControlName="secretariaId">
+                      <option [ngValue]="null">Todas as secretarias</option>
+                      @for (s of secretarias(); track s.id) {
+                        <option [ngValue]="s.id">{{ s.descricao }}</option>
+                      }
+                    </select>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Setor</label>
+                    <select class="form-select form-select-sm" formControlName="setorId">
+                      <option [ngValue]="null">Todos os setores</option>
+                      @for (st of setores(); track st.id) {
+                        <option [ngValue]="st.id">{{ st.descricao }}</option>
+                      }
+                    </select>
+                  </div>
+
+                  <div class="col-12">
+                    <label class="form-label fs-12 fw-medium">Local Físico</label>
+                    <select class="form-select form-select-sm" formControlName="localId">
+                      <option [ngValue]="null">Todos os locais</option>
+                      @for (l of locais(); track l.id) {
+                        <option [ngValue]="l.id">{{ l.descricao }}</option>
+                      }
+                    </select>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Situação do Bem</label>
+                    <select class="form-select form-select-sm" formControlName="situacao">
+                      <option value="">Todas</option>
+                      <option value="ATIVO">Ativo</option>
+                      <option value="INATIVO">Inativo</option>
+                      <option value="EM_MANUTENCAO">Em Manutenção</option>
+                      <option value="OCIOSO">Ocioso</option>
+                      <option value="BAIXADO">Baixado</option>
+                    </select>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Conta Contábil PCASP</label>
+                    <input
+                      type="text"
+                      class="form-control form-control-sm"
+                      placeholder="Ex.: 1.2.3.1.1.01.02"
+                      formControlName="contaPcasp"
+                    />
+                  </div>
+                </div>
+              }
+
+              <!-- Filtros: Transferências -->
+              @if (isTransferenciasReport()) {
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Data Inicial</label>
+                    <input type="date" class="form-control form-control-sm" formControlName="dataInicio" />
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Data Final</label>
+                    <input type="date" class="form-control form-control-sm" formControlName="dataFim" />
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Nº Tombamento (Bem)</label>
+                    <input
+                      type="text"
+                      class="form-control form-control-sm"
+                      placeholder="Opcional"
+                      formControlName="bemId"
+                    />
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Local (Origem ou Destino)</label>
+                    <select class="form-select form-select-sm" formControlName="localId">
+                      <option [ngValue]="null">Todos os locais</option>
+                      @for (l of locais(); track l.id) {
+                        <option [ngValue]="l.id">{{ l.descricao }}</option>
+                      }
+                    </select>
+                  </div>
+                </div>
+              }
+
+              <!-- Filtros: Baixas -->
+              @if (isBaixasReport()) {
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Data Inicial</label>
+                    <input type="date" class="form-control form-control-sm" formControlName="dataInicio" />
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Data Final</label>
+                    <input type="date" class="form-control form-control-sm" formControlName="dataFim" />
+                  </div>
+
+                  <div class="col-12">
+                    <label class="form-label fs-12 fw-medium">Modalidade Legal de Baixa</label>
+                    <select class="form-select form-select-sm" formControlName="modalidade">
+                      <option value="">Todas as modalidades</option>
+                      @for (m of modalidades; track m.value) {
+                        <option [value]="m.value">{{ m.label }}</option>
+                      }
+                    </select>
+                  </div>
+                </div>
+              }
+
+              <!-- Filtros: Depreciação PCASP -->
+              @if (selectedId() === 'depreciacao-pcasp') {
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Ente (para listar UGs)</label>
+                    <select class="form-select form-select-sm" formControlName="enteId" (change)="onEnteChange()">
+                      <option [ngValue]="null">Todos os entes</option>
+                      @for (e of entes(); track e.id) {
+                        <option [ngValue]="e.id">{{ e.nome }} ({{ e.uf }})</option>
+                      }
+                    </select>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Unidade Gestora</label>
+                    <select class="form-select form-select-sm" formControlName="unidadeGestoraId">
+                      <option [ngValue]="null">Todas as UGs</option>
+                      @for (ug of unidades(); track ug.id) {
+                        <option [ngValue]="ug.id">{{ ug.codigo }} — {{ ug.nome }}</option>
+                      }
+                    </select>
+                  </div>
+
+                  <div class="col-12">
+                    <label class="form-label fs-12 fw-medium">Competência de Referência (YYYY-MM)</label>
+                    <input
+                      type="month"
+                      class="form-control form-control-sm"
+                      formControlName="competencia"
+                    />
+                    <div class="form-text fs-11">
+                      Deixe em branco para consolidar todas as competências apuradas.
+                    </div>
+                  </div>
+                </div>
+              }
+
+              <!-- Filtros: Inventário Conclusivo -->
+              @if (selectedId() === 'inventario-conclusivo') {
+                <div class="row g-3">
+                  <div class="col-12">
+                    <label class="form-label fs-12 fw-medium">ID da Campanha de Inventário *</label>
+                    <input
+                      type="number"
+                      min="1"
+                      class="form-control form-control-sm"
+                      placeholder="Ex.: 1"
+                      formControlName="inventarioId"
+                    />
+                  </div>
+                  @if (recentInventarioIds().length > 0) {
+                    <div class="col-12">
+                      <div class="fs-11 text-muted mb-1">Campanhas acessadas recentemente:</div>
+                      <div class="d-flex flex-wrap gap-1">
+                        @for (invId of recentInventarioIds(); track invId) {
+                          <button
+                            type="button"
+                            class="btn btn-light border btn-sm py-0 px-2 fs-11"
+                            (click)="form.controls.inventarioId.setValue(invId)"
+                          >
+                            Inventário #{{ invId }}
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+
+              <!-- Filtros: Termo de Responsabilidade -->
+              @if (selectedId() === 'termo-responsabilidade') {
+                <div class="row g-3">
+                  <div class="col-12">
+                    <label class="form-label fs-12 fw-medium">Nº Tombamento do Bem *</label>
+                    <input
+                      type="text"
+                      class="form-control form-control-sm"
+                      placeholder="Informe o código de tombamento do bem"
+                      formControlName="bemId"
+                    />
+                  </div>
+                </div>
+              }
+
+              <!-- Filtros: Termo de Transferência -->
+              @if (selectedId() === 'termo-transferencia') {
+                <div class="row g-3">
+                  <div class="col-12">
+                    <label class="form-label fs-12 fw-medium">ID da Transferência *</label>
+                    <input
+                      type="number"
+                      min="1"
+                      class="form-control form-control-sm"
+                      placeholder="Ex.: 1"
+                      formControlName="transferenciaId"
+                    />
+                  </div>
+                </div>
+              }
+
+              <hr class="my-3" />
+
+              <!-- Ações de Emissão -->
+              <div class="d-grid gap-2">
+                <button
+                  type="submit"
+                  class="btn btn-primary"
+                  [disabled]="emitting()"
+                >
+                  @if (emitting() && activeAction() === 'preview') {
+                    <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                    Gerando PDF no servidor...
+                  } @else {
+                    <i class="ri-eye-line me-1" aria-hidden="true"></i> Visualizar PDF Oficial
+                  }
+                </button>
+
+                <div class="row g-2">
+                  <div class="col-6 d-grid">
+                    <button
+                      type="button"
+                      class="btn btn-outline-primary btn-sm"
+                      [disabled]="emitting()"
+                      (click)="emitir('PDF', false)"
+                    >
+                      @if (emitting() && activeAction() === 'pdf') {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                      } @else {
+                        <i class="ri-file-pdf-2-line me-1" aria-hidden="true"></i>
+                      }
+                      Baixar PDF
+                    </button>
+                  </div>
+                  <div class="col-6 d-grid">
+                    <button
+                      type="button"
+                      class="btn btn-success btn-sm"
+                      [disabled]="emitting()"
+                      (click)="emitir('XLSX', false)"
+                    >
+                      @if (emitting() && activeAction() === 'xlsx') {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                      } @else {
+                        <i class="ri-file-excel-2-line me-1" aria-hidden="true"></i>
+                      }
+                      Baixar Excel (XLSX)
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="btn btn-light border btn-sm"
+                  [disabled]="emitting()"
+                  (click)="clearFilters()"
+                >
+                  <i class="ri-eraser-line me-1" aria-hidden="true"></i> Limpar Filtros
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   `,
 })
 export class RelatoriosComponent implements OnInit {
-  private readonly patrimonioService = inject(PatrimonioService);
-  private readonly catalogoService = inject(CatalogoService);
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly relatorioService = inject(RelatorioService);
   private readonly organizacaoService = inject(OrganizacaoService);
+  private readonly inventarioService = inject(InventarioService);
+  private readonly toastService = inject(ToastService);
 
-  protected readonly generatedAt = new Date().toLocaleString('pt-BR');
-  protected readonly selectedReport = signal<RelatorioKind>('analitico');
-  protected readonly filterLocalId = signal<number | null>(null);
-  protected readonly filterStatus = signal<'TODOS' | 'ATIVO' | 'INATIVO' | 'BAIXADO'>('TODOS');
-  protected readonly loading = signal(false);
+  protected readonly modalidades = MODALIDADES_BAIXA;
+  protected readonly selectedId = signal<RelatorioCatalogId>('patrimonio-analitico');
+  protected readonly loadingCatalogs = signal(false);
+  protected readonly emitting = signal(false);
+  protected readonly activeAction = signal<'preview' | 'pdf' | 'xlsx' | null>(null);
+  protected readonly problem = signal<ParsedProblemDetail | null>(null);
 
-  protected readonly bens = signal<readonly BemItem[]>([]);
-  protected readonly materiais = signal<readonly MaterialItem[]>([]);
-  protected readonly modelos = signal<readonly ModeloItem[]>([]);
-  protected readonly fornecedores = signal<readonly FornecedorItem[]>([]);
+  protected readonly entes = signal<readonly EnteItem[]>([]);
+  protected readonly unidades = signal<readonly UnidadeGestoraItem[]>([]);
+  protected readonly secretarias = signal<readonly SecretariaItem[]>([]);
+  protected readonly setores = signal<readonly SetorItem[]>([]);
   protected readonly locais = signal<readonly LocalItem[]>([]);
+  protected readonly recentInventarioIds = signal<readonly number[]>([]);
 
-  protected readonly materialMap = computed(() => new Map(this.materiais().map((m) => [m.id, m.descricao])));
-  protected readonly modeloMap = computed(() => new Map(this.modelos().map((m) => [m.id, m.descricao])));
-  protected readonly fornecedorMap = computed(() => new Map(this.fornecedores().map((f) => [f.id, f.nomeFantasia])));
-  protected readonly localMap = computed(() => new Map(this.locais().map((l) => [l.id, l.descricao])));
+  protected readonly selectedCard = computed(
+    () => RELATORIO_CARDS.find((c) => c.id === this.selectedId()) ?? RELATORIO_CARDS[0],
+  );
 
-  protected readonly reportTitle = computed(() => {
-    switch (this.selectedReport()) {
-      case 'analitico':
-        return 'Relatório Analítico de Bens Patrimoniais';
-      case 'sintetico-local':
-        return 'Relatório Sintético de Patrimônio por Local';
-      case 'simplificado':
-        return 'Relatório Simplificado de Conferência Patrimonial';
-      case 'baixados':
-        return 'Relação de Bens Patrimoniais Baixados';
-      case 'locais-geo':
-        return 'Relação de Locais Georreferenciados (SRID 4326)';
-    }
+  protected readonly groupedCards = computed(() => {
+    const categories: RelatorioCardDef['category'][] = [
+      'Patrimônio',
+      'Movimentações & Baixas',
+      'Contábil & Fechamento',
+      'Termos Individuais',
+    ];
+    return categories.map((category) => ({
+      category,
+      items: RELATORIO_CARDS.filter((c) => c.category === category),
+    }));
   });
 
-  protected readonly filteredBens = computed(() => {
-    let list = this.bens();
-    if (this.selectedReport() === 'baixados') {
-      list = list.filter((b) => b.statusBaixa);
-    } else if (this.filterStatus() === 'BAIXADO') {
-      list = list.filter((b) => b.statusBaixa);
-    } else if (this.filterStatus() !== 'TODOS') {
-      list = list.filter((b) => !b.statusBaixa && b.situacao === this.filterStatus());
-    }
+  protected readonly isPatrimonioReport = computed(() =>
+    this.selectedId().startsWith('patrimonio-'),
+  );
+  protected readonly isTransferenciasReport = computed(() =>
+    this.selectedId().startsWith('transferencias-'),
+  );
+  protected readonly isBaixasReport = computed(() => this.selectedId().startsWith('baixas-'));
 
-    const locId = this.filterLocalId();
-    if (locId) {
-      list = list.filter((b) => b.localId === locId);
-    }
-    return list;
-  });
-
-  protected readonly sinteticoPorLocal = computed<readonly SinteticoLocalRow[]>(() => {
-    const groups = new Map<string, { ativos: number; inativos: number; baixados: number }>();
-
-    for (const b of this.filteredBens()) {
-      const key = this.localName(b.localId);
-      const entry = groups.get(key) ?? { ativos: 0, inativos: 0, baixados: 0 };
-      if (b.statusBaixa) entry.baixados++;
-      else if (b.situacao === 'ATIVO') entry.ativos++;
-      else entry.inativos++;
-      groups.set(key, entry);
-    }
-
-    return Array.from(groups.entries())
-      .map(([local, c]) => ({
-        local,
-        ativos: c.ativos,
-        inativos: c.inativos,
-        baixados: c.baixados,
-        total: c.ativos + c.inativos + c.baixados,
-      }))
-      .sort((a, b) => b.total - a.total);
+  protected readonly form = this.fb.group({
+    enteId: this.fb.control<number | null>(null),
+    unidadeGestoraId: this.fb.control<number | null>(null),
+    secretariaId: this.fb.control<number | null>(null),
+    setorId: this.fb.control<number | null>(null),
+    localId: this.fb.control<number | null>(null),
+    situacao: [''],
+    contaPcasp: [''],
+    dataInicio: [''],
+    dataFim: [''],
+    bemId: [''],
+    modalidade: [''],
+    competencia: [''],
+    inventarioId: this.fb.control<number | null>(null),
+    transferenciaId: this.fb.control<number | null>(null),
   });
 
   ngOnInit(): void {
-    this.loadAll();
+    this.recentInventarioIds.set(this.inventarioService.getRecentIds());
+    this.loadCatalogs();
   }
 
-  protected loadAll(): void {
-    this.loading.set(true);
+  protected loadCatalogs(): void {
+    this.loadingCatalogs.set(true);
     forkJoin({
-      bens: this.patrimonioService.listBens().pipe(catchError(() => of([] as readonly BemItem[]))),
-      materiais: this.catalogoService.listMateriais().pipe(catchError(() => of([] as readonly MaterialItem[]))),
-      modelos: this.catalogoService.listModelos().pipe(catchError(() => of([] as readonly ModeloItem[]))),
-      fornecedores: this.catalogoService.listFornecedores().pipe(catchError(() => of([] as readonly FornecedorItem[]))),
-      locais: this.organizacaoService.listLocais().pipe(catchError(() => of([] as readonly LocalItem[]))),
+      entes: this.organizacaoService
+        .listEntes()
+        .pipe(catchError(() => of([] as readonly EnteItem[]))),
+      secretarias: this.organizacaoService
+        .listSecretarias()
+        .pipe(catchError(() => of([] as readonly SecretariaItem[]))),
+      setores: this.organizacaoService
+        .listSetores()
+        .pipe(catchError(() => of([] as readonly SetorItem[]))),
+      locais: this.organizacaoService
+        .listLocais()
+        .pipe(catchError(() => of([] as readonly LocalItem[]))),
     })
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => this.loadingCatalogs.set(false)))
       .subscribe((res) => {
-        this.bens.set(res.bens);
-        this.materiais.set(res.materiais);
-        this.modelos.set(res.modelos);
-        this.fornecedores.set(res.fornecedores);
+        this.entes.set(res.entes);
+        this.secretarias.set(res.secretarias);
+        this.setores.set(res.setores);
         this.locais.set(res.locais);
+        if (res.entes.length > 0 && !this.form.controls.enteId.value) {
+          this.loadUnidades(res.entes[0].id);
+        }
       });
   }
 
-  protected onLocalFilter(event: Event): void {
-    const val = (event.target as HTMLSelectElement).value;
-    this.filterLocalId.set(val ? Number(val) : null);
+  protected selectReport(id: RelatorioCatalogId): void {
+    this.selectedId.set(id);
+    this.problem.set(null);
   }
 
-  protected printReport(): void {
-    globalThis.window?.print();
+  protected onEnteChange(): void {
+    const enteId = this.form.controls.enteId.value;
+    this.form.controls.unidadeGestoraId.setValue(null);
+    if (enteId) {
+      this.loadUnidades(enteId);
+    } else {
+      this.unidades.set([]);
+    }
   }
 
-  protected exportCsv(): void {
-    const kind = this.selectedReport();
-    const dateStamp = new Date().toISOString().slice(0, 10);
+  protected clearFilters(): void {
+    this.problem.set(null);
+    this.form.reset({
+      enteId: null,
+      unidadeGestoraId: null,
+      secretariaId: null,
+      setorId: null,
+      localId: null,
+      situacao: '',
+      contaPcasp: '',
+      dataInicio: '',
+      dataFim: '',
+      bemId: '',
+      modalidade: '',
+      competencia: '',
+      inventarioId: null,
+      transferenciaId: null,
+    });
+  }
 
-    if (kind === 'sintetico-local') {
-      downloadCsvFile(
-        `epatrimonio-sintetico-local-${dateStamp}.csv`,
-        ['Local', 'Ativos', 'Inativos', 'Baixados', 'Total'],
-        this.sinteticoPorLocal().map((r) => [r.local, r.ativos, r.inativos, r.baixados, r.total]),
-      );
+  protected emitir(formato: FormatoRelatorio, inlinePreview: boolean): void {
+    const request$ = this.buildReportRequest(formato, !inlinePreview);
+    if (!request$) {
       return;
     }
 
-    if (kind === 'locais-geo') {
-      downloadCsvFile(
-        `epatrimonio-locais-geo-${dateStamp}.csv`,
-        ['ID', 'Local', 'Latitude', 'Longitude'],
-        this.locais().map((l) => [l.id, l.descricao, l.latitude ?? '', l.longitude ?? '']),
-      );
-      return;
+    this.problem.set(null);
+    this.emitting.set(true);
+    this.activeAction.set(inlinePreview ? 'preview' : formato === 'PDF' ? 'pdf' : 'xlsx');
+
+    const title = this.selectedCard().title;
+
+    request$
+      .pipe(
+        finalize(() => {
+          this.emitting.set(false);
+          this.activeAction.set(null);
+        }),
+      )
+      .subscribe({
+        next: (file) => {
+          this.relatorioService.presentFile(file, title, inlinePreview);
+          if (!inlinePreview) {
+            this.toastService.success(`Arquivo ${file.filename} gerado com sucesso.`);
+          }
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            void parseBlobHttpError(err).then((parsed) => this.problem.set(parsed));
+          }
+        },
+      });
+  }
+
+  private buildReportRequest(
+    formato: FormatoRelatorio,
+    download: boolean,
+  ): Observable<RelatorioFileResult> | null {
+    const v = this.form.getRawValue();
+    const id = this.selectedId();
+
+    switch (id) {
+      case 'patrimonio-analitico':
+      case 'patrimonio-sintetico':
+      case 'patrimonio-simplificado': {
+        const tipo = id.replace('patrimonio-', '') as 'analitico' | 'sintetico' | 'simplificado';
+        return this.relatorioService.emitirPatrimonio(
+          tipo,
+          {
+            unidadeGestoraId: v.unidadeGestoraId,
+            secretariaId: v.secretariaId,
+            setorId: v.setorId,
+            localId: v.localId,
+            situacao: v.situacao || null,
+            contaPcasp: v.contaPcasp.trim() || null,
+          },
+          formato,
+          download,
+        );
+      }
+
+      case 'transferencias-analitico':
+      case 'transferencias-sintetico': {
+        const tipo = id.replace('transferencias-', '') as 'analitico' | 'sintetico';
+        return this.relatorioService.emitirTransferencias(
+          tipo,
+          {
+            dataInicio: v.dataInicio || null,
+            dataFim: v.dataFim || null,
+            bemId: v.bemId.trim() || null,
+            localId: v.localId,
+          },
+          formato,
+          download,
+        );
+      }
+
+      case 'baixas-analitico':
+      case 'baixas-sintetico': {
+        const tipo = id.replace('baixas-', '') as 'analitico' | 'sintetico';
+        return this.relatorioService.emitirBaixas(
+          tipo,
+          {
+            dataInicio: v.dataInicio || null,
+            dataFim: v.dataFim || null,
+            modalidade: v.modalidade || null,
+          },
+          formato,
+          download,
+        );
+      }
+
+      case 'depreciacao-pcasp':
+        return this.relatorioService.emitirDepreciacaoPcasp(
+          {
+            unidadeGestoraId: v.unidadeGestoraId,
+            competencia: v.competencia || null,
+          },
+          formato,
+          download,
+        );
+
+      case 'inventario-conclusivo':
+        if (!v.inventarioId || v.inventarioId < 1) {
+          this.toastService.warning('Informe o ID da campanha de inventário.');
+          return null;
+        }
+        return this.relatorioService.emitirInventarioConclusivo(
+          v.inventarioId,
+          formato,
+          download,
+        );
+
+      case 'termo-responsabilidade':
+        if (!v.bemId.trim()) {
+          this.toastService.warning('Informe o número de tombamento do bem.');
+          return null;
+        }
+        return this.relatorioService.emitirTermoResponsabilidade(
+          v.bemId.trim(),
+          formato,
+          download,
+        );
+
+      case 'termo-transferencia':
+        if (!v.transferenciaId || v.transferenciaId < 1) {
+          this.toastService.warning('Informe o ID da transferência.');
+          return null;
+        }
+        return this.relatorioService.emitirTermoTransferencia(
+          v.transferenciaId,
+          formato,
+          download,
+        );
     }
-
-    downloadCsvFile(
-      `epatrimonio-${kind}-${dateStamp}.csv`,
-      ['Tombamento', 'Material', 'Modelo', 'Fornecedor', 'Serial', 'Local', 'Situacao'],
-      this.filteredBens().map((b) => [
-        b.id,
-        this.materialName(b.materialId),
-        this.modeloName(b.modeloId),
-        this.fornecedorName(b.fornecedorId),
-        b.serial ?? '',
-        this.localName(b.localId),
-        b.statusBaixa ? 'BAIXADO' : b.situacao,
-      ]),
-    );
   }
 
-  protected materialName(id: number): string {
-    return this.materialMap().get(id) ?? `#${id}`;
-  }
-
-  protected modeloName(id: number): string {
-    return this.modeloMap().get(id) ?? `#${id}`;
-  }
-
-  protected fornecedorName(id: number): string {
-    return this.fornecedorMap().get(id) ?? `#${id}`;
-  }
-
-  protected localName(id: number): string {
-    return this.localMap().get(id) ?? `#${id}`;
+  private loadUnidades(enteId: number): void {
+    this.organizacaoService
+      .listUnidadesGestoras(enteId)
+      .pipe(catchError(() => of([] as readonly UnidadeGestoraItem[])))
+      .subscribe((list) => this.unidades.set(list));
   }
 }

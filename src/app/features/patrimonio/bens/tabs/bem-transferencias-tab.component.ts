@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
-import { ParsedProblemDetail, parseHttpError } from '../../../../core/http/problem-detail.model';
+import { ParsedProblemDetail, parseBlobHttpError, parseHttpError } from '../../../../core/http/problem-detail.model';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { LookupFieldComponent } from '../../../../shared/components/lookup/lookup-field.component';
@@ -23,6 +23,7 @@ import { ProblemAlertComponent } from '../../../../shared/components/problem-ale
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { LocalItem } from '../../../organizacao/organizacao.model';
+import { RelatorioService } from '../../../relatorios/relatorio.service';
 import { BemItem, TransferenciaItem } from '../../patrimonio.model';
 import { PatrimonioService } from '../../patrimonio.service';
 
@@ -163,6 +164,20 @@ import { PatrimonioService } from '../../patrimonio.service';
                     <app-status-badge [status]="item.situacao" />
                   </td>
                   <td class="text-end text-nowrap" (click)="$event.stopPropagation()">
+                    <button
+                      *appHasPermission="'relatorios:READ'"
+                      type="button"
+                      class="btn btn-sm btn-outline-primary me-1 py-0 px-2"
+                      [disabled]="printingId() === item.id"
+                      title="Imprimir Termo de Transferência (PDF)"
+                      (click)="emitirTermoTransferencia(item)"
+                    >
+                      @if (printingId() === item.id) {
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                      } @else {
+                        <i class="ri-file-pdf-2-line me-1" aria-hidden="true"></i>Termo (PDF)
+                      }
+                    </button>
                     @if (item.situacao === 'EM_TRANSITO') {
                       <button
                         *appHasPermission="'patrimonio:UPDATE'"
@@ -204,6 +219,7 @@ import { PatrimonioService } from '../../patrimonio.service';
 export class BemTransferenciasTabComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly patrimonioService = inject(PatrimonioService);
+  private readonly relatorioService = inject(RelatorioService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toastService = inject(ToastService);
 
@@ -218,6 +234,7 @@ export class BemTransferenciasTabComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly actingId = signal<number | null>(null);
+  protected readonly printingId = signal<number | null>(null);
   protected readonly problem = signal<ParsedProblemDetail | null>(null);
 
   protected readonly localMap = computed(() => new Map(this.locais().map((l) => [l.id, l])));
@@ -410,6 +427,23 @@ export class BemTransferenciasTabComponent implements OnInit {
         error: (err: unknown) => {
           if (err instanceof HttpErrorResponse) {
             this.problem.set(parseHttpError(err));
+          }
+        },
+      });
+  }
+
+  protected emitirTermoTransferencia(item: TransferenciaItem): void {
+    this.printingId.set(item.id);
+    this.problem.set(null);
+    this.relatorioService
+      .emitirTermoTransferencia(item.id, 'PDF', false)
+      .pipe(finalize(() => this.printingId.set(null)))
+      .subscribe({
+        next: (file) =>
+          this.relatorioService.openPdfPreview(file, `Termo de Transferência #${item.id}`),
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            void parseBlobHttpError(err).then((parsed) => this.problem.set(parsed));
           }
         },
       });

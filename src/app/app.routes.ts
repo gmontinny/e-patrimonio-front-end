@@ -182,7 +182,7 @@ export const routes: Routes = [
         title: 'Relatórios — e-Patrimônio',
         loadComponent: () =>
           import('./features/relatorios/relatorios.component').then((m) => m.RelatoriosComponent),
-        data: { permission: 'patrimonio:READ' },
+        data: { permission: 'relatorios:READ' },
       },
 
       // ---- Fase 4: Organização Pública (Multi-UF) ----

@@ -11,7 +11,7 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { AccountProfile, formatCpf } from '../../../../core/auth/auth.model';
-import { ParsedProblemDetail, parseHttpError } from '../../../../core/http/problem-detail.model';
+import { ParsedProblemDetail, parseBlobHttpError, parseHttpError } from '../../../../core/http/problem-detail.model';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { LookupFieldComponent } from '../../../../shared/components/lookup/lookup-field.component';
@@ -19,6 +19,7 @@ import { LookupOption } from '../../../../shared/components/lookup/lookup.model'
 import { ProblemAlertComponent } from '../../../../shared/components/problem-alert/problem-alert.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
+import { RelatorioService } from '../../../relatorios/relatorio.service';
 import { BemItem, TermoItem } from '../../patrimonio.model';
 import { PatrimonioService } from '../../patrimonio.service';
 
@@ -48,8 +49,29 @@ import { PatrimonioService } from '../../patrimonio.service';
             <i class="ri-file-check-line me-1" aria-hidden="true"></i> Termo de Responsabilidade Vigente (#{{ vigente.id }})
           </span>
           <div class="d-flex gap-2">
-            <button type="button" class="btn btn-sm btn-light text-dark" (click)="printTermo()">
-              <i class="ri-printer-line me-1" aria-hidden="true"></i> Imprimir Termo
+            <button
+              *appHasPermission="'relatorios:READ'"
+              type="button"
+              class="btn btn-sm btn-light text-dark"
+              [disabled]="emittingPdf()"
+              (click)="emitirTermoPdf(false)"
+            >
+              @if (emittingPdf()) {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+              } @else {
+                <i class="ri-file-pdf-2-line me-1" aria-hidden="true"></i>
+              }
+              Emitir Termo (PDF)
+            </button>
+            <button
+              *appHasPermission="'relatorios:READ'"
+              type="button"
+              class="btn btn-sm btn-outline-light"
+              [disabled]="emittingPdf()"
+              (click)="emitirTermoPdf(true)"
+              title="Baixar PDF do Termo de Responsabilidade"
+            >
+              <i class="ri-download-2-line" aria-hidden="true"></i>
             </button>
             <button
               *appHasPermission="'patrimonio:UPDATE'"
@@ -198,6 +220,7 @@ import { PatrimonioService } from '../../patrimonio.service';
 export class BemTermosTabComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly patrimonioService = inject(PatrimonioService);
+  private readonly relatorioService = inject(RelatorioService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toastService = inject(ToastService);
 
@@ -209,6 +232,7 @@ export class BemTermosTabComponent implements OnInit {
   protected readonly termos = signal<readonly TermoItem[]>([]);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
+  protected readonly emittingPdf = signal(false);
   protected readonly problem = signal<ParsedProblemDetail | null>(null);
 
   protected readonly userMap = computed(() => new Map(this.users().map((u) => [u.id, u])));
@@ -314,8 +338,26 @@ export class BemTermosTabComponent implements OnInit {
       });
   }
 
-  protected printTermo(): void {
-    globalThis.window?.print();
+  protected emitirTermoPdf(directDownload: boolean): void {
+    const bemId = this.bem().id;
+    this.emittingPdf.set(true);
+    this.problem.set(null);
+    this.relatorioService
+      .emitirTermoResponsabilidade(bemId, 'PDF', directDownload)
+      .pipe(finalize(() => this.emittingPdf.set(false)))
+      .subscribe({
+        next: (file) =>
+          this.relatorioService.presentFile(
+            file,
+            `Termo de Responsabilidade — Bem ${bemId}`,
+            !directDownload,
+          ),
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            void parseBlobHttpError(err).then((parsed) => this.problem.set(parsed));
+          }
+        },
+      });
   }
 
   protected userName(userId: string): string {

@@ -13,7 +13,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { AccountProfile } from '../../../core/auth/auth.model';
-import { ParsedProblemDetail, parseHttpError } from '../../../core/http/problem-detail.model';
+import { ParsedProblemDetail, parseBlobHttpError, parseHttpError } from '../../../core/http/problem-detail.model';
 import { ToastService } from '../../../core/services/toast.service';
 import { MapViewerComponent } from '../../../shared/components/map/map-viewer.component';
 import { MapMarkerItem } from '../../../shared/components/map/map.model';
@@ -27,6 +27,7 @@ import { CatalogoService } from '../../catalogo/catalogo.service';
 import { IdentidadeService } from '../../identidade/identidade.service';
 import { LocalItem } from '../../organizacao/organizacao.model';
 import { OrganizacaoService } from '../../organizacao/organizacao.service';
+import { RelatorioService } from '../../relatorios/relatorio.service';
 import { BemItem, SituacaoBem } from '../patrimonio.model';
 import { PatrimonioService } from '../patrimonio.service';
 import { BemBaixaTabComponent } from './tabs/bem-baixa-tab.component';
@@ -74,6 +75,20 @@ export type BemTabKey =
     >
       @if (bem(); as current) {
         <app-status-badge [status]="current.statusBaixa ? 'BAIXADO' : current.situacao" />
+        <button
+          *appHasPermission="'relatorios:READ'"
+          type="button"
+          class="btn btn-outline-primary btn-sm"
+          [disabled]="emittingTermo()"
+          (click)="emitirTermoPdf()"
+        >
+          @if (emittingTermo()) {
+            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+          } @else {
+            <i class="ri-file-pdf-2-line me-1" aria-hidden="true"></i>
+          }
+          Emitir Termo de Responsabilidade (PDF)
+        </button>
       }
       <button type="button" class="btn btn-light border btn-sm" (click)="loadAll()" [disabled]="loading()">
         <i class="ri-refresh-line me-1" aria-hidden="true"></i> Recarregar
@@ -294,6 +309,7 @@ export class BemDetalheComponent implements OnInit {
   private readonly catalogoService = inject(CatalogoService);
   private readonly organizacaoService = inject(OrganizacaoService);
   private readonly identidadeService = inject(IdentidadeService);
+  private readonly relatorioService = inject(RelatorioService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly toastService = inject(ToastService);
@@ -310,6 +326,7 @@ export class BemDetalheComponent implements OnInit {
   protected readonly activeTab = signal<BemTabKey>('geral');
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
+  protected readonly emittingTermo = signal(false);
   protected readonly problem = signal<ParsedProblemDetail | null>(null);
 
   protected readonly materialLabel = computed(() => {
@@ -418,6 +435,30 @@ export class BemDetalheComponent implements OnInit {
         error: (err: unknown) => {
           if (err instanceof HttpErrorResponse) {
             this.problem.set(parseHttpError(err));
+          }
+        },
+      });
+  }
+
+  protected emitirTermoPdf(): void {
+    const current = this.bem();
+    if (!current) {
+      return;
+    }
+    this.emittingTermo.set(true);
+    this.problem.set(null);
+    this.relatorioService
+      .emitirTermoResponsabilidade(current.id, 'PDF', false)
+      .pipe(finalize(() => this.emittingTermo.set(false)))
+      .subscribe({
+        next: (file) =>
+          this.relatorioService.openPdfPreview(
+            file,
+            `Termo de Responsabilidade — Bem ${current.id}`,
+          ),
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            void parseBlobHttpError(err).then((parsed) => this.problem.set(parsed));
           }
         },
       });

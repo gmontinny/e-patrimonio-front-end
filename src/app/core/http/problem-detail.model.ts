@@ -94,7 +94,36 @@ export function extractProblemSlug(typeUri?: string): string {
 
 export function parseHttpError(error: HttpErrorResponse): ParsedProblemDetail {
   const body =
-    error.error && typeof error.error === 'object' ? (error.error as ProblemDetail) : undefined;
+    error.error && typeof error.error === 'object' && !(error.error instanceof Blob)
+      ? (error.error as ProblemDetail)
+      : undefined;
+  return buildParsedProblemDetail(error, body);
+}
+
+/**
+ * Decodifica respostas de erro RFC 9457 (ProblemDetail) quando a requisição HTTP
+ * foi disparada com `responseType: 'blob'` (ex.: download/preview de PDF/XLSX).
+ */
+export async function parseBlobHttpError(error: HttpErrorResponse): Promise<ParsedProblemDetail> {
+  if (!(error.error instanceof Blob)) {
+    return parseHttpError(error);
+  }
+
+  try {
+    const rawText = await error.error.text();
+    const parsedJson = rawText.trim() ? (JSON.parse(rawText) as ProblemDetail) : undefined;
+    const body =
+      parsedJson && typeof parsedJson === 'object' ? parsedJson : undefined;
+    return buildParsedProblemDetail(error, body);
+  } catch {
+    return buildParsedProblemDetail(error, undefined);
+  }
+}
+
+function buildParsedProblemDetail(
+  error: HttpErrorResponse,
+  body: ProblemDetail | undefined,
+): ParsedProblemDetail {
   const status = body?.status ?? error.status ?? 0;
   const slug = extractProblemSlug(body?.type);
   const retryAfterHeader = error.headers?.get('Retry-After');
@@ -112,7 +141,7 @@ export function parseHttpError(error: HttpErrorResponse): ParsedProblemDetail {
     defaultDetail = body?.detail ?? 'Credenciais inválidas ou sessão expirada.';
   } else if (status === 403) {
     defaultTitle = body?.title ?? 'Acesso negado';
-    defaultDetail = 'Você não possui permissão para esta operação.';
+    defaultDetail = body?.detail ?? 'Você não possui permissão para esta operação.';
   } else if (status === 404) {
     defaultTitle = body?.title ?? 'Registro não encontrado';
     defaultDetail = body?.detail ?? 'O recurso solicitado não foi localizado.';

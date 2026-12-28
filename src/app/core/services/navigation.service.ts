@@ -97,7 +97,7 @@ const INSTITUTIONAL_MENU: readonly NavItem[] = [
     type: 'link',
     icon: 'ri-file-chart-line',
     path: '/relatorios',
-    recurso: 'patrimonio',
+    recurso: 'relatorios',
   },
 
   { id: 'cat-cadastros', title: 'Cadastros Base', type: 'category' },

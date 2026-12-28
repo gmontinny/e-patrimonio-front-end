@@ -118,7 +118,7 @@ e-patrimonio/
 │       │   └── services/               # LayoutStateService, MapStyleService, NavigationService, ToastService
 │       ├── layout/                     # Shell Xintra Standalone: MainLayout, AuthenticationLayout, Header, Sidebar, Footer, Switcher, TapToTop
 │       ├── shared/
-│       │   ├── components/             # PageHeader, DataTable, LookupField/Modal, MapPicker, MapViewer (WebGL Clustering), StatusBadge, ProblemAlert, ToastContainer
+│       │   ├── components/             # PageHeader, DataTable, LookupField/Modal, MapPicker, MapViewer (WebGL Clustering), PdfPreviewModal, StatusBadge, ProblemAlert, ToastContainer
 │       │   ├── directives/             # HasPermissionDirective (*appHasPermission), UppercaseDirective, CpfCnpjMaskDirective
 │       │   ├── pipes/                  # CpfPipe, CnpjPipe, BrlCurrencyPipe, YearMonthPipe
 │       │   ├── services/               # ConfirmDialogService (SweetAlert2)
@@ -131,7 +131,7 @@ e-patrimonio/
 │       │   ├── catalogo/               # Grupos, Subgrupos, Materiais, Marcas, Modelos e Fornecedores
 │       │   ├── patrimonio/             # Bens (ficha em 6 abas), Transferências, Termos, Depreciação, Baixas e Hub Ciclo de Vida
 │       │   ├── inventario/             # Campanhas anuais, conferência rápida por tombamento/código de barras e divergências
-│       │   ├── relatorios/             # Central de Relatórios (5 relatórios imprimíveis e exportáveis em CSV UTF-8)
+│       │   ├── relatorios/             # Central de Relatórios integrada ao JasperReports 7.x do Back-End (PDF inline + XLSX via Blob autenticado)
 │       │   └── integracao-tce/         # Prestação de Contas TCE (NACIONAL_MCASP / APLIC TCE-MT, críticas, download, protocolo)
 │       ├── app.config.ts               # Providers globais (Router, HttpClient + Interceptors, AppInitializer, LOCALE_ID pt-BR)
 │       └── app.routes.ts               # Rotas protegidas com authGuard + permissionGuard e Lazy Loading
@@ -177,6 +177,7 @@ O controle de rotas (`permissionGuard`), visibilidade do menu (`NavigationServic
 | `patrimonio` | Bens Patrimoniais, Transferências, Termos, Depreciação, Baixas, Inventário, Relatórios, Entes e Unidades Gestoras | `CREATE`/`inserir`, `READ`/`consultar`, `UPDATE`/`alterar`, `DELETE`/`excluir` |
 | `catalogo` | Grupos, Subgrupos, Materiais, Marcas, Modelos, Fornecedores, Secretarias, Setores e Locais | `CREATE`, `READ`, `UPDATE`, `DELETE` |
 | `integracao_tce` | Prestação de Contas (NACIONAL_MCASP / APLIC TCE-MT) | `CREATE`, `READ`, `UPDATE`, `DELETE` |
+| `relatorios` | Emissão de Relatórios Oficiais (JasperReports 7.x: PDF/XLSX, Termos e Inventário Conclusivo) | `READ` (`consultar`) |
 | `accounts` | Gestão de Usuários e Dados Cadastrais | `CREATE`, `READ`, `UPDATE`, `DELETE` |
 | `roles` | Perfis de Acesso (Roles) | `CREATE`, `READ`, `UPDATE`, `DELETE` |
 | `recursos` | Recursos Protegidos do Sistema | `CREATE`, `READ`, `UPDATE`, `DELETE` |
@@ -276,7 +277,7 @@ npm test
 npx ng test --watch=false
 ```
 
-### Cobertura Atual (40 testes / 18 suítes passando)
+### Cobertura Atual (43 testes / 19 suítes passando)
 - `src/app/app.spec.ts` — bootstrap da aplicação
 - `src/app/core/services/layout-state.service.spec.ts` — tema institucional MT, alternância claro/escuro e reset
 - `src/app/core/services/map-style.service.spec.ts` — detecção do servidor vetorial local MT (`Martin`), fallback OpenFreeMap e resolução absoluta de URLs para o Web Worker
@@ -294,6 +295,7 @@ npx ng test --watch=false
 - `src/app/features/patrimonio/patrimonio.service.spec.ts` — cadastro/edição de bens sem `usuarioId`, aceite/recusa de transferência com `version`, depreciação e baixa patrimonial
 - `src/app/features/inventario/inventario.service.spec.ts` — criação de campanha, histórico recente, `iniciar` e `encerrar` com `version`
 - `src/app/features/relatorios/csv-export.util.spec.ts` — exportação CSV UTF-8 com BOM, delimitador `;` e escape de aspas para Excel PT-BR
+- `src/app/features/relatorios/relatorio.service.spec.ts` — emissão de relatórios JasperReports 7.x (`/api/v1/relatorios/**`) via `Blob` (PDF/XLSX), `Content-Disposition` e decodificação de `ProblemDetail` em erros `Blob`
 - `src/app/features/integracao-tce/integracao-tce.service.spec.ts` — listagem dinâmica de layouts TCE via HAL, registro de protocolo com `version`, extração de nome do arquivo binário e mapeamento de links HATEOAS de correção
 
 ---
@@ -308,6 +310,6 @@ npx ng test --watch=false
 | **Fase 3** | Design System compartilhado (`PageHeader`, `DataTable`, `LookupField`/`LookupModal`, `MapPicker`/`MapViewer` vetorial **MapLibre GL JS**, serviço vetorial **OpenStreetMap MT** no Docker Compose, máscaras/pipes/validadores BR) | Concluída |
 | **Fase 4** | Cadastros Base: Identidade & Matriz de Permissões, Organização Pública (Multi-UF + Mapa em Locais) e Catálogos Auxiliares | Concluída |
 | **Fase 5** | Núcleo de Patrimônio: Bens (Ficha em Abas), Transferências (Mapa + Aceite/Recusa), Termos, Depreciação (ApexCharts) e Baixa Patrimonial | Concluída |
-| **Fase 6** | Inventário Físico-Financeiro Anual, Dashboard Gerencial com dados reais e Central de Relatórios | Concluída |
+| **Fase 6** | Inventário Físico-Financeiro Anual, Dashboard Gerencial com dados reais e Central de Relatórios integrada ao **JasperReports 7.x** do Back-End (PDF inline + XLSX + atalhos diretos em Bens, Transferências e Inventário) | Concluída |
 | **Fase 7** | Prestação de Contas TCE (`NACIONAL_MCASP` + `APLIC TCE-MT`: pré-validação, download XML/ZIP, XSD e protocolo) | Concluída |
 | **Fase 8** | Clusterização WebGL de mapas + agregação por Local no Dashboard, remoção de código morto, auditoria de guardrails, injeção de `env.js` em runtime no Docker e validação final | Concluída |

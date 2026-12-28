@@ -13,7 +13,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { finalize, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { ParsedProblemDetail, parseHttpError } from '../../core/http/problem-detail.model';
+import { ParsedProblemDetail, parseBlobHttpError, parseHttpError } from '../../core/http/problem-detail.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
@@ -25,6 +25,8 @@ import { EnteItem, UnidadeGestoraItem } from '../organizacao/organizacao.model';
 import { OrganizacaoService } from '../organizacao/organizacao.service';
 import { BemItem } from '../patrimonio/patrimonio.model';
 import { PatrimonioService } from '../patrimonio/patrimonio.service';
+import { FormatoRelatorio } from '../relatorios/relatorio.model';
+import { RelatorioService } from '../relatorios/relatorio.service';
 import {
   InventarioConferenciaItem,
   InventarioItem,
@@ -55,8 +57,28 @@ import { InventarioService } from './inventario.service';
       newPermission="patrimonio:CREATE"
       (newClick)="openCreateModal()"
     >
-      <button type="button" class="btn btn-outline-primary btn-sm" (click)="printSummary()" [disabled]="!inventario()">
-        <i class="ri-printer-line me-1" aria-hidden="true"></i> Imprimir Resumo
+      <button
+        *appHasPermission="'relatorios:READ'"
+        type="button"
+        class="btn btn-outline-primary btn-sm"
+        (click)="emitirRelatorioConclusivo('PDF', true)"
+        [disabled]="!inventario() || emittingReport()"
+      >
+        @if (emittingReport()) {
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+        } @else {
+          <i class="ri-file-pdf-2-line me-1" aria-hidden="true"></i>
+        }
+        Relatório Conclusivo (PDF)
+      </button>
+      <button
+        *appHasPermission="'relatorios:READ'"
+        type="button"
+        class="btn btn-success btn-sm"
+        (click)="emitirRelatorioConclusivo('XLSX', false)"
+        [disabled]="!inventario() || emittingReport()"
+      >
+        <i class="ri-file-excel-2-line me-1" aria-hidden="true"></i> Conclusivo (XLSX)
       </button>
     </app-page-header>
 
@@ -433,6 +455,7 @@ export class InventarioComponent implements OnInit {
   private readonly inventarioService = inject(InventarioService);
   private readonly organizacaoService = inject(OrganizacaoService);
   private readonly patrimonioService = inject(PatrimonioService);
+  private readonly relatorioService = inject(RelatorioService);
   private readonly modalService = inject(NgbModal);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toastService = inject(ToastService);
@@ -451,6 +474,7 @@ export class InventarioComponent implements OnInit {
   protected readonly onlyDivergences = signal(false);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
+  protected readonly emittingReport = signal(false);
   protected readonly problem = signal<ParsedProblemDetail | null>(null);
 
   protected readonly totalBensAtivos = computed(
@@ -690,8 +714,33 @@ export class InventarioComponent implements OnInit {
       });
   }
 
-  protected printSummary(): void {
-    globalThis.window?.print();
+  protected emitirRelatorioConclusivo(formato: FormatoRelatorio, inlinePreview: boolean): void {
+    const inv = this.inventario();
+    if (!inv) {
+      return;
+    }
+    this.emittingReport.set(true);
+    this.problem.set(null);
+    this.relatorioService
+      .emitirInventarioConclusivo(inv.id, formato, !inlinePreview)
+      .pipe(finalize(() => this.emittingReport.set(false)))
+      .subscribe({
+        next: (file) => {
+          this.relatorioService.presentFile(
+            file,
+            `Relatório Conclusivo — Inventário #${inv.id} (${inv.exercicio})`,
+            inlinePreview,
+          );
+          if (!inlinePreview) {
+            this.toastService.success(`Relatório ${file.filename} gerado com sucesso.`);
+          }
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            void parseBlobHttpError(err).then((parsed) => this.problem.set(parsed));
+          }
+        },
+      });
   }
 
   private loadUnidades(enteId: number): void {
