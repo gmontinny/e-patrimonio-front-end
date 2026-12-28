@@ -1,4 +1,5 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { AuthService } from '../auth/auth.service';
 
 export interface NavItem {
   readonly id: string;
@@ -34,7 +35,7 @@ const INSTITUTIONAL_MENU: readonly NavItem[] = [
     type: 'link',
     icon: 'ri-archive-2-line',
     path: '/patrimonio/bens',
-    recurso: 'bem',
+    recurso: 'patrimonio',
   },
   {
     id: 'movimentacoes',
@@ -47,28 +48,28 @@ const INSTITUTIONAL_MENU: readonly NavItem[] = [
         title: 'Transferências',
         type: 'link',
         path: '/patrimonio/transferencias',
-        recurso: 'transferencia',
+        recurso: 'patrimonio',
       },
       {
         id: 'termos',
         title: 'Termos de Responsabilidade',
         type: 'link',
         path: '/patrimonio/termos',
-        recurso: 'termo',
+        recurso: 'patrimonio',
       },
       {
         id: 'depreciacao',
         title: 'Depreciação Patrimonial',
         type: 'link',
         path: '/patrimonio/depreciacao',
-        recurso: 'depreciacao',
+        recurso: 'patrimonio',
       },
       {
         id: 'baixas',
         title: 'Baixas Patrimoniais',
         type: 'link',
         path: '/patrimonio/baixas',
-        recurso: 'baixa',
+        recurso: 'patrimonio',
       },
     ],
   },
@@ -78,7 +79,7 @@ const INSTITUTIONAL_MENU: readonly NavItem[] = [
     type: 'link',
     icon: 'ri-clipboard-line',
     path: '/inventario',
-    recurso: 'inventario',
+    recurso: 'patrimonio',
   },
 
   { id: 'cat-controle', title: 'Controle & Relatórios', type: 'category' },
@@ -96,7 +97,7 @@ const INSTITUTIONAL_MENU: readonly NavItem[] = [
     type: 'link',
     icon: 'ri-file-chart-line',
     path: '/relatorios',
-    recurso: 'relatorio',
+    recurso: 'patrimonio',
   },
 
   { id: 'cat-cadastros', title: 'Cadastros Base', type: 'category' },
@@ -106,23 +107,23 @@ const INSTITUTIONAL_MENU: readonly NavItem[] = [
     type: 'sub',
     icon: 'ri-building-2-line',
     children: [
-      { id: 'entes', title: 'Entes (Multi-UF)', type: 'link', path: '/organizacao/entes', recurso: 'ente' },
+      { id: 'entes', title: 'Entes (Multi-UF)', type: 'link', path: '/organizacao/entes', recurso: 'patrimonio' },
       {
         id: 'unidades-gestoras',
         title: 'Unidades Gestoras',
         type: 'link',
         path: '/organizacao/unidades-gestoras',
-        recurso: 'unidade_gestora',
+        recurso: 'patrimonio',
       },
       {
         id: 'secretarias',
         title: 'Secretarias',
         type: 'link',
         path: '/organizacao/secretarias',
-        recurso: 'secretaria',
+        recurso: 'catalogo',
       },
-      { id: 'setores', title: 'Setores', type: 'link', path: '/organizacao/setores', recurso: 'setor' },
-      { id: 'locais', title: 'Locais & Mapa', type: 'link', path: '/organizacao/locais', recurso: 'local' },
+      { id: 'setores', title: 'Setores', type: 'link', path: '/organizacao/setores', recurso: 'catalogo' },
+      { id: 'locais', title: 'Locais & Mapa', type: 'link', path: '/organizacao/locais', recurso: 'catalogo' },
     ],
   },
   {
@@ -131,17 +132,17 @@ const INSTITUTIONAL_MENU: readonly NavItem[] = [
     type: 'sub',
     icon: 'ri-book-open-line',
     children: [
-      { id: 'grupos', title: 'Grupos', type: 'link', path: '/catalogo/grupos', recurso: 'grupo' },
-      { id: 'subgrupos', title: 'Subgrupos', type: 'link', path: '/catalogo/subgrupos', recurso: 'subgrupo' },
-      { id: 'materiais', title: 'Materiais', type: 'link', path: '/catalogo/materiais', recurso: 'material' },
-      { id: 'marcas', title: 'Marcas', type: 'link', path: '/catalogo/marcas', recurso: 'marca' },
-      { id: 'modelos', title: 'Modelos', type: 'link', path: '/catalogo/modelos', recurso: 'modelo' },
+      { id: 'grupos', title: 'Grupos', type: 'link', path: '/catalogo/grupos', recurso: 'catalogo' },
+      { id: 'subgrupos', title: 'Subgrupos', type: 'link', path: '/catalogo/subgrupos', recurso: 'catalogo' },
+      { id: 'materiais', title: 'Materiais', type: 'link', path: '/catalogo/materiais', recurso: 'catalogo' },
+      { id: 'marcas', title: 'Marcas', type: 'link', path: '/catalogo/marcas', recurso: 'catalogo' },
+      { id: 'modelos', title: 'Modelos', type: 'link', path: '/catalogo/modelos', recurso: 'catalogo' },
       {
         id: 'fornecedores',
         title: 'Fornecedores',
         type: 'link',
         path: '/catalogo/fornecedores',
-        recurso: 'fornecedor',
+        recurso: 'catalogo',
       },
     ],
   },
@@ -153,14 +154,14 @@ const INSTITUTIONAL_MENU: readonly NavItem[] = [
     type: 'sub',
     icon: 'ri-shield-user-line',
     children: [
-      { id: 'usuarios', title: 'Usuários', type: 'link', path: '/identidade/usuarios', recurso: 'usuario' },
-      { id: 'roles', title: 'Perfis (Roles)', type: 'link', path: '/identidade/roles', recurso: 'role' },
+      { id: 'usuarios', title: 'Usuários', type: 'link', path: '/identidade/usuarios', recurso: 'accounts' },
+      { id: 'roles', title: 'Perfis (Roles)', type: 'link', path: '/identidade/roles', recurso: 'roles' },
       {
         id: 'recursos',
         title: 'Recursos & Permissões',
         type: 'link',
         path: '/identidade/recursos',
-        recurso: 'recurso',
+        recurso: 'recursos',
       },
     ],
   },
@@ -170,7 +171,52 @@ const INSTITUTIONAL_MENU: readonly NavItem[] = [
   providedIn: 'root',
 })
 export class NavigationService {
-  readonly menuItems = signal<readonly NavItem[]>(INSTITUTIONAL_MENU);
+  private readonly authService = inject(AuthService);
+  private readonly rawMenuItems = signal<readonly NavItem[]>(INSTITUTIONAL_MENU);
+
+  /**
+   * Menu filtrado dinamicamente pelas permissões do usuário autenticado,
+   * removendo grupos vazios e categorias sem itens visíveis.
+   */
+  readonly menuItems = computed<readonly NavItem[]>(() => {
+    this.authService.isAuthenticated();
+    this.authService.permissions();
+    this.authService.permissionsLoaded();
+
+    const filtered: NavItem[] = [];
+
+    for (const item of this.rawMenuItems()) {
+      if (item.type === 'category') {
+        filtered.push(item);
+        continue;
+      }
+
+      if (item.type === 'link') {
+        if (!item.recurso || this.authService.hasPermission(item.recurso, 'READ')) {
+          filtered.push(item);
+        }
+        continue;
+      }
+
+      if (item.type === 'sub' && item.children) {
+        const visibleChildren = item.children.filter(
+          (child) => !child.recurso || this.authService.hasPermission(child.recurso, 'READ'),
+        );
+        if (visibleChildren.length > 0) {
+          filtered.push({ ...item, children: visibleChildren });
+        }
+      }
+    }
+
+    // Remove categorias vazias (sem nenhum item subsequente antes da próxima categoria)
+    return filtered.filter((item, index, arr) => {
+      if (item.type !== 'category') {
+        return true;
+      }
+      const next = arr[index + 1];
+      return Boolean(next && next.type !== 'category');
+    });
+  });
 
   readonly searchableItems = computed<readonly SearchableNavItem[]>(() => {
     const result: SearchableNavItem[] = [];

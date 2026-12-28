@@ -2,8 +2,10 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle, NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap';
+import { AuthService } from '../../core/auth/auth.service';
 import { LayoutStateService } from '../../core/services/layout-state.service';
 import { NavigationService } from '../../core/services/navigation.service';
+import { ToastService } from '../../core/services/toast.service';
 import { SwitcherComponent } from '../switcher/switcher.component';
 
 @Component({
@@ -146,11 +148,11 @@ import { SwitcherComponent } from '../switcher/switcher.component';
             >
               <div class="d-flex align-items-center gap-2">
                 <span class="avatar avatar-sm avatar-rounded bg-primary text-white fw-semibold">
-                  EP
+                  {{ userInitials() }}
                 </span>
                 <div class="d-none d-lg-block text-start lh-sm">
-                  <span class="d-block fw-semibold fs-13 text-default">Usuário Sessão</span>
-                  <span class="d-block fs-11 text-muted">Fase 2: Auth JWT</span>
+                  <span class="d-block fw-semibold fs-13 text-default">{{ userDisplayName() }}</span>
+                  <span class="d-block fs-11 text-muted">{{ userRoleLabel() }}</span>
                 </div>
               </div>
             </a>
@@ -160,21 +162,32 @@ import { SwitcherComponent } from '../switcher/switcher.component';
               ngbDropdownMenu
               aria-labelledby="mainHeaderProfile"
             >
+              <li class="px-3 py-2 border-bottom bg-light-subtle">
+                <div class="fw-semibold fs-13 text-truncate">{{ userDisplayName() }}</div>
+                @if (userEmail()) {
+                  <div class="fs-11 text-muted text-truncate">{{ userEmail() }}</div>
+                }
+              </li>
               <li>
-                <a class="dropdown-item d-flex align-items-center" ngbDropdownItem routerLink="/auth/login">
-                  <i class="ri-login-box-line me-2 fs-16 text-primary"></i> Tela de Login
+                <a class="dropdown-item d-flex align-items-center" ngbDropdownItem routerLink="/minha-conta">
+                  <i class="ri-user-settings-line me-2 fs-16 text-primary"></i> Meu Cadastro
                 </a>
               </li>
               <li>
-                <a class="dropdown-item d-flex align-items-center" ngbDropdownItem routerLink="/identidade/usuarios">
-                  <i class="ri-user-settings-line me-2 fs-16 text-primary"></i> Meu Cadastro
+                <a class="dropdown-item d-flex align-items-center" ngbDropdownItem routerLink="/minha-conta/senha">
+                  <i class="ri-lock-password-line me-2 fs-16 text-primary"></i> Alterar Senha
                 </a>
               </li>
               <li><hr class="dropdown-divider" /></li>
               <li>
-                <a class="dropdown-item d-flex align-items-center text-danger" ngbDropdownItem routerLink="/auth/login">
+                <button
+                  type="button"
+                  class="dropdown-item d-flex align-items-center text-danger"
+                  ngbDropdownItem
+                  (click)="onLogout()"
+                >
                   <i class="ri-logout-box-r-line me-2 fs-16"></i> Sair
-                </a>
+                </button>
               </li>
             </ul>
           </li>
@@ -198,13 +211,19 @@ export class HeaderComponent {
   private readonly doc = inject(DOCUMENT);
   private readonly router = inject(Router);
   private readonly offcanvas = inject(NgbOffcanvas);
+  private readonly authService = inject(AuthService);
   private readonly layoutState = inject(LayoutStateService);
   private readonly navigationService = inject(NavigationService);
+  private readonly toastService = inject(ToastService);
 
   protected readonly searchTerm = signal('');
   protected readonly searchOpen = signal(false);
   protected readonly isFullscreen = signal(false);
   protected readonly isDarkMode = computed(() => this.layoutState.preferences().themeMode === 'dark');
+  protected readonly userDisplayName = this.authService.displayName;
+  protected readonly userRoleLabel = this.authService.roleLabel;
+  protected readonly userInitials = this.authService.initials;
+  protected readonly userEmail = computed(() => this.authService.currentUser()?.email ?? '');
 
   protected readonly filteredNavItems = computed(() => {
     const query = this.searchTerm().trim().toLowerCase();
@@ -254,5 +273,11 @@ export class HeaderComponent {
     } else {
       this.doc.exitFullscreen?.().then(() => this.isFullscreen.set(false)).catch(() => {});
     }
+  }
+
+  protected onLogout(): void {
+    this.authService.logout(true).subscribe(() => {
+      this.toastService.info('Sessão encerrada com segurança.', 'Logout');
+    });
   }
 }

@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 
 interface KpiSummaryCard {
   readonly label: string;
@@ -12,7 +14,7 @@ interface KpiSummaryCard {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, HasPermissionDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="d-flex align-items-center justify-content-between page-header-breadcrumb flex-wrap gap-2 mb-3">
@@ -26,11 +28,11 @@ interface KpiSummaryCard {
         <h1 class="page-title fw-semibold fs-18 mb-0">Painel de Gestão Patrimonial</h1>
       </div>
       <div class="d-flex gap-2">
-        <a routerLink="/patrimonio/bens" class="btn btn-primary btn-sm">
+        <a *appHasPermission="'patrimonio:READ'" routerLink="/patrimonio/bens" class="btn btn-primary btn-sm">
           <i class="ri-archive-2-line me-1"></i> Bens Patrimoniais
         </a>
-        <a routerLink="/auth/login" class="btn btn-outline-primary btn-sm">
-          <i class="ri-login-box-line me-1"></i> Tela de Login
+        <a routerLink="/minha-conta" class="btn btn-outline-primary btn-sm">
+          <i class="ri-user-settings-line me-1"></i> Meu Cadastro
         </a>
       </div>
     </div>
@@ -60,25 +62,27 @@ interface KpiSummaryCard {
       <div class="col-xl-8">
         <div class="card custom-card mb-0">
           <div class="card-header justify-content-between">
-            <div class="card-title">Status da Arquitetura Front-End (Fase 1 Concluída)</div>
-            <span class="badge bg-success">Angular 22 + Xintra MT</span>
+            <div class="card-title">Sessão Autenticada & Segurança (Fase 2 Ativa)</div>
+            <span class="badge bg-success">JWT + RBAC Ativo</span>
           </div>
           <div class="card-body">
             <p class="text-muted mb-3">
-              Base visual institucional do <strong>Governo do Estado de Mato Grosso</strong> pronta com
-              <strong>Angular 22 (Standalone + Signals)</strong>, proxy configurado para a API Spring Boot
-              em <code>http://localhost:8080/api/v1</code> e bibliotecas compatíveis
-              (<code>@ng-bootstrap/ng-bootstrap</code>, <code>leaflet</code>, <code>apexcharts</code> e
-              <code>sweetalert2</code>).
+              Conectado como <strong>{{ displayName() }}</strong>
+              @if (roleLabel()) {
+                (<span class="text-primary fw-medium">{{ roleLabel() }}</span>)
+              }
+              com renovação automática de tokens (<code>/api/v1/auth/refresh</code>), tratamento
+              padronizado <strong>RFC 9457 (ProblemDetail)</strong> e controle granular de acesso em
+              rotas, menu e ações (<strong>{{ permissions().length }}</strong> recursos carregados).
             </p>
             <div class="row g-2">
               <div class="col-md-4">
                 <div class="p-3 rounded border bg-light-subtle">
                   <div class="fw-semibold fs-13 text-primary mb-1">
-                    <i class="ri-shield-keyhole-line me-1"></i> Próxima: Fase 2
+                    <i class="ri-layout-grid-line me-1"></i> Próxima: Fase 3
                   </div>
                   <div class="fs-12 text-muted">
-                    Autenticação JWT/Refresh, RBAC granular, interceptors RFC 9457 e menu dinâmico.
+                    Design System compartilhado: PageHeader, DataTable, LookupModal e Leaflet MapPicker.
                   </div>
                 </div>
               </div>
@@ -113,19 +117,19 @@ interface KpiSummaryCard {
             <div class="card-title">Acesso Rápido aos Domínios</div>
           </div>
           <div class="card-body d-grid gap-2">
-            <a routerLink="/organizacao/locais" class="btn btn-light text-start border d-flex justify-content-between align-items-center">
+            <a *appHasPermission="'catalogo:READ'" routerLink="/organizacao/locais" class="btn btn-light text-start border d-flex justify-content-between align-items-center">
               <span><i class="ri-map-pin-line text-primary me-2"></i> Organização & Locais</span>
               <i class="ri-arrow-right-s-line text-muted"></i>
             </a>
-            <a routerLink="/catalogo/materiais" class="btn btn-light text-start border d-flex justify-content-between align-items-center">
+            <a *appHasPermission="'catalogo:READ'" routerLink="/catalogo/materiais" class="btn btn-light text-start border d-flex justify-content-between align-items-center">
               <span><i class="ri-book-open-line text-success me-2"></i> Catálogos Auxiliares</span>
               <i class="ri-arrow-right-s-line text-muted"></i>
             </a>
-            <a routerLink="/inventario" class="btn btn-light text-start border d-flex justify-content-between align-items-center">
+            <a *appHasPermission="'patrimonio:READ'" routerLink="/inventario" class="btn btn-light text-start border d-flex justify-content-between align-items-center">
               <span><i class="ri-clipboard-line text-warning me-2"></i> Inventário Anual</span>
               <i class="ri-arrow-right-s-line text-muted"></i>
             </a>
-            <a routerLink="/integracao-tce" class="btn btn-light text-start border d-flex justify-content-between align-items-center">
+            <a *appHasPermission="'integracao_tce:READ'" routerLink="/integracao-tce" class="btn btn-light text-start border d-flex justify-content-between align-items-center">
               <span><i class="ri-government-line text-primary me-2"></i> Prestação de Contas (TCE)</span>
               <i class="ri-arrow-right-s-line text-muted"></i>
             </a>
@@ -136,6 +140,12 @@ interface KpiSummaryCard {
   `,
 })
 export class DashboardComponent {
+  private readonly authService = inject(AuthService);
+
+  protected readonly displayName = this.authService.displayName;
+  protected readonly roleLabel = this.authService.roleLabel;
+  protected readonly permissions = this.authService.permissions;
+
   protected readonly kpiCards: readonly KpiSummaryCard[] = [
     {
       label: 'Bens Ativos',
