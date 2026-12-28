@@ -1,14 +1,12 @@
 # e-Patrimônio — Front-End Web (Angular 22)
 
 <p align="left">
-  <img src="docs/brasao.png" alt="Brasão do Governo do Estado de Mato Grosso" width="76" />
+  <img src="public/assets/images/brand-logos/brasao-mt.png" alt="Brasão do Governo do Estado de Mato Grosso" width="76" />
 </p>
 
 Aplicação **Single Page Application (SPA)** do sistema **e-Patrimônio** para gestão patrimonial pública municipal e estadual, aderente às normas **NBC TSP 07**, **MCASP / PCASP** e prestação de contas plugável a Tribunais de Contas (**APLIC / TCE-MT** e padrão **NACIONAL_MCASP**).
 
 O Front-End preserva a agilidade e os fluxos produtivos do sistema legado sobre a base visual moderna do template **Xintra** (migrado de forma limpa, sem demos ou dependências obsoletas), personalizado com a **identidade institucional do Governo do Estado de Mato Grosso (MT)** e pronto para operação **Multi-UF**.
-
-> Documentação detalhada do plano de execução em [`docs/PLANO_FRONTEND.md`](docs/PLANO_FRONTEND.md).
 
 ---
 
@@ -63,7 +61,7 @@ flowchart LR
 | **Runtime / Build** | Node.js / `@angular/build` (esbuild) | `v24.15.0+` | Compilação ultrarrápida, code splitting por feature e bundling otimizado. |
 | **UI & Layout** | Bootstrap + `@ng-bootstrap/ng-bootstrap` + Xintra SCSS | `5.3.9` / `21.0.0` | Layout responsivo institucional, modais, offcanvas, dropdowns, abas e tooltips sem jQuery. |
 | **Ícones** | RemixIcons, Bootstrap Icons, Tabler Icons, Feather | Assets locais | Conjunto enxuto migrado do Xintra sem fontes/demos supérfluas. |
-| **Mapas / GIS (Vetorial)** | MapLibre GL JS (`maplibre-gl` + `pmtiles`) + **Martin (Docker OSM MT)** | Planejado (Fase 3) | Mapas vetoriais 100% gratuitos (WebGL / BSD-3-Clause) com base local OpenStreetMap do Estado de MT no Docker Compose e fallback gratuito OpenFreeMap (SRID 4326 / WGS 84). |
+| **Mapas / GIS (Vetorial)** | MapLibre GL JS (`maplibre-gl` + `pmtiles`) + **Martin (Docker OSM MT)** | `5.x` / `4.x` | Mapas vetoriais 100% gratuitos (WebGL / BSD-3-Clause) com base local OpenStreetMap do Estado de MT no Docker Compose e fallback gratuito OpenFreeMap (SRID 4326 / WGS 84). |
 | **Gráficos** | ApexCharts (`apexcharts`) | `8.10.2` | Indicadores do Dashboard, curvas de depreciação (simulado × apurado) e inventário. |
 | **Diálogos** | SweetAlert2 (`sweetalert2`) + Toasts próprios | `11.26.42` | Confirmações de operações críticas (baixa, encerramento de inventário/termo, recusa) e feedback RFC 9457. |
 | **Reatividade HTTP** | RxJS | `~7.8.0` | Fluxos assíncronos HTTP, deduplicação concorrente de refresh token e debounce de pesquisas. |
@@ -74,7 +72,7 @@ flowchart LR
 
 ## Padrões de Engenharia (Angular Moderno)
 
-Este projeto adota rigorosamente as convenções do Angular moderno e os guardrails definidos em [`docs/PLANO_FRONTEND.md`](docs/PLANO_FRONTEND.md):
+Este projeto adota rigorosamente as convenções do Angular moderno e diretrizes arquiteturais voltadas a segurança, tipagem forte e longevidade:
 
 - **Sem downgrade de framework:** mantido sempre na linha **Angular 22.3+** (compatível com Node `>=24.15.0`). Bibliotecas antigas do template original (`@angular/fire`, wrappers legados de Leaflet/Editor, componentes de demo) foram eliminadas.
 - **Zoneless + `OnPush`:** aplicação configurada sem `zone.js`, com `ChangeDetectionStrategy.OnPush` nos componentes e estado reativo via **Signals** (`signal`, `computed`, `effect`, `input()`, `output()`).
@@ -93,9 +91,9 @@ Este projeto adota rigorosamente as convenções do Angular moderno e os guardra
 
 ```text
 e-patrimonio/
-├── docs/
-│   ├── PLANO_FRONTEND.md               # Roadmap completo (Fases 0 a 8) e checklist de aceite
-│   └── brasao.png                      # Brasão oficial do Governo do Estado de Mato Grosso
+├── map-data/                           # Volume do serviço vetorial OpenStreetMap MT (Martin)
+├── scripts/
+│   └── build-mt-vector-tiles.ps1       # Geração gratuita de mato-grosso.pmtiles (Planetiler + Geofabrik)
 ├── public/
 │   ├── env.js                          # Configuração injetável em runtime (window.__EPATRIMONIO_CONFIG__)
 │   └── assets/
@@ -263,13 +261,18 @@ npm test
 npx ng test --watch=false
 ```
 
-### Cobertura Atual (17 testes / 6 suítes passando)
+### Cobertura Atual (28 testes / 11 suítes passando)
 - `src/app/app.spec.ts` — bootstrap da aplicação
 - `src/app/core/services/layout-state.service.spec.ts` — tema institucional MT, alternância claro/escuro e reset
+- `src/app/core/services/map-style.service.spec.ts` — detecção do servidor vetorial local MT (`Martin`) e fallback automático OpenFreeMap
 - `src/app/core/http/hal.model.spec.ts` — extração HAL (`_embedded`/`_links`) e parser RFC 9457 (`campos`, `409`, `429 Retry-After`)
 - `src/app/core/auth/auth.service.spec.ts` — login com normalização de CPF, carregamento de perfil/permissões, deduplicação de refresh concorrente e logout
 - `src/app/core/http/interceptors.spec.ts` — `jwtInterceptor`, `refreshTokenInterceptor` (retry `401` e preservação de sessão em `403`) e `problemDetailInterceptor`
 - `src/app/core/auth/guards.spec.ts` — `authGuard` (`returnUrl`) e `permissionGuard` (redirecionamento `/erro/403`)
+- `src/app/shared/validators/br.validators.spec.ts` — validadores (`CPF`, `CNPJ`, coordenadas `SRID 4326`, `valorResidual < valorAquisicao`, `YYYY-MM`) e pipes BR
+- `src/app/shared/components/data-table/data-table.component.spec.ts` — busca, filtragem RBAC de ações e renderização
+- `src/app/shared/components/lookup/lookup-field.component.spec.ts` — `ControlValueAccessor`, exibição código+descrição e limpeza
+- `src/app/shared/components/problem-alert/problem-alert.component.spec.ts` — exibição de `campos` RFC 9457 e ação de recarregar em `409`
 
 ---
 
@@ -280,8 +283,8 @@ npx ng test --watch=false
 | **Fase 0** | Diagnóstico do ambiente, validação OpenAPI (`58` endpoints / `96` schemas) e referências | Concluída |
 | **Fase 1** | Bootstrap Angular 22.3+, Shell Xintra Standalone + Signals, paleta Governo MT e Brasão oficial | Concluída |
 | **Fase 2** | Core HTTP (HAL + RFC 9457), Autenticação JWT/Refresh, RBAC (`Guards` + `*appHasPermission`), Login real, Meu Cadastro/Senha, páginas 403/404 e `.env` | Concluída |
-| **Fase 3** | Design System compartilhado (`PageHeader`, `DataTable`, `LookupField`/`LookupModal`, `MapPicker`/`MapViewer` vetorial **MapLibre GL JS**, serviço vetorial **OpenStreetMap MT** no Docker Compose, máscaras/pipes/validadores BR) | Próxima |
-| **Fase 4** | Cadastros Base: Identidade & Matriz de Permissões, Organização Pública (Multi-UF + Mapa em Locais) e Catálogos Auxiliares | Planejada |
+| **Fase 3** | Design System compartilhado (`PageHeader`, `DataTable`, `LookupField`/`LookupModal`, `MapPicker`/`MapViewer` vetorial **MapLibre GL JS**, serviço vetorial **OpenStreetMap MT** no Docker Compose, máscaras/pipes/validadores BR) | Concluída |
+| **Fase 4** | Cadastros Base: Identidade & Matriz de Permissões, Organização Pública (Multi-UF + Mapa em Locais) e Catálogos Auxiliares | Próxima |
 | **Fase 5** | Núcleo de Patrimônio: Bens (Ficha em Abas), Transferências (Mapa + Aceite/Recusa), Termos, Depreciação (ApexCharts) e Baixa Patrimonial | Planejada |
 | **Fase 6** | Inventário Físico-Financeiro Anual, Dashboard Gerencial com dados reais e Central de Relatórios | Planejada |
 | **Fase 7** | Prestação de Contas TCE (`NACIONAL_MCASP` + `APLIC TCE-MT`: pré-validação, download XML/ZIP, XSD e protocolo) | Planejada |

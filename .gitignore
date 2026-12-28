@@ -45,6 +45,12 @@ __screenshots__/
 .env.*.local
 !.env.example
 
+# Local vector map binaries (gerados via scripts/build-mt-vector-tiles.ps1)
+/map-data/*.pmtiles
+/map-data/*.mbtiles
+/map-data/*.osm.pbf
+/map-data/sources/
+
 # System files
 .DS_Store
 Thumbs.db

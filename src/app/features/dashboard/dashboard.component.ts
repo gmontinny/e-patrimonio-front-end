@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 
 interface KpiSummaryCard {
@@ -14,28 +15,20 @@ interface KpiSummaryCard {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, HasPermissionDirective],
+  imports: [RouterLink, PageHeaderComponent, HasPermissionDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="d-flex align-items-center justify-content-between page-header-breadcrumb flex-wrap gap-2 mb-3">
-      <div>
-        <nav aria-label="breadcrumb">
-          <ol class="breadcrumb mb-1">
-            <li class="breadcrumb-item"><a routerLink="/dashboard">e-Patrimônio</a></li>
-            <li class="breadcrumb-item active" aria-current="page">Dashboard</li>
-          </ol>
-        </nav>
-        <h1 class="page-title fw-semibold fs-18 mb-0">Painel de Gestão Patrimonial</h1>
-      </div>
-      <div class="d-flex gap-2">
-        <a *appHasPermission="'patrimonio:READ'" routerLink="/patrimonio/bens" class="btn btn-primary btn-sm">
-          <i class="ri-archive-2-line me-1"></i> Bens Patrimoniais
-        </a>
-        <a routerLink="/minha-conta" class="btn btn-outline-primary btn-sm">
-          <i class="ri-user-settings-line me-1"></i> Meu Cadastro
-        </a>
-      </div>
-    </div>
+    <app-page-header
+      title="Painel de Gestão Patrimonial"
+      [breadcrumbs]="[{ label: 'Dashboard' }]"
+    >
+      <a *appHasPermission="'patrimonio:READ'" routerLink="/patrimonio/bens" class="btn btn-primary btn-sm">
+        <i class="ri-archive-2-line me-1" aria-hidden="true"></i> Bens Patrimoniais
+      </a>
+      <a routerLink="/minha-conta" class="btn btn-outline-primary btn-sm">
+        <i class="ri-user-settings-line me-1" aria-hidden="true"></i> Meu Cadastro
+      </a>
+    </app-page-header>
 
     <div class="row g-3 mb-3">
       @for (card of kpiCards; track card.label) {
@@ -49,7 +42,7 @@ interface KpiSummaryCard {
                   <span class="fs-12 text-muted">{{ card.subtitle }}</span>
                 </div>
                 <span class="avatar avatar-md rounded" [class]="card.accentClass">
-                  <i [class]="card.icon + ' fs-20'"></i>
+                  <i [class]="card.icon + ' fs-20'" aria-hidden="true"></i>
                 </span>
               </div>
             </div>
@@ -62,8 +55,8 @@ interface KpiSummaryCard {
       <div class="col-xl-8">
         <div class="card custom-card mb-0">
           <div class="card-header justify-content-between">
-            <div class="card-title">Sessão Autenticada & Segurança (Fase 2 Ativa)</div>
-            <span class="badge bg-success">JWT + RBAC Ativo</span>
+            <div class="card-title">Sessão Autenticada & Design System (Fase 3 Ativa)</div>
+            <span class="badge bg-success">JWT + RBAC + MapLibre Vetorial</span>
           </div>
           <div class="card-body">
             <p class="text-muted mb-3">
@@ -71,35 +64,35 @@ interface KpiSummaryCard {
               @if (roleLabel()) {
                 (<span class="text-primary fw-medium">{{ roleLabel() }}</span>)
               }
-              com renovação automática de tokens (<code>/api/v1/auth/refresh</code>), tratamento
-              padronizado <strong>RFC 9457 (ProblemDetail)</strong> e controle granular de acesso em
-              rotas, menu e ações (<strong>{{ permissions().length }}</strong> recursos carregados).
+              com <strong>{{ permissions().length }}</strong> recursos RBAC carregados, biblioteca de
+              componentes compartilhados pronta e georreferenciamento vetorial gratuito via
+              <strong>MapLibre GL JS</strong> + base OpenStreetMap do Estado de Mato Grosso em Docker.
             </p>
             <div class="row g-2">
               <div class="col-md-4">
                 <div class="p-3 rounded border bg-light-subtle">
                   <div class="fw-semibold fs-13 text-primary mb-1">
-                    <i class="ri-layout-grid-line me-1"></i> Próxima: Fase 3
+                    <i class="ri-building-2-line me-1" aria-hidden="true"></i> Próxima: Fase 4
                   </div>
                   <div class="fs-12 text-muted">
-                    Design System compartilhado: PageHeader, DataTable, LookupModal e Leaflet MapPicker.
+                    CRUDs de Identidade/Permissões, Organização (Locais com Mapa Vetorial) e Catálogos.
                   </div>
                 </div>
               </div>
               <div class="col-md-4">
                 <div class="p-3 rounded border bg-light-subtle">
                   <div class="fw-semibold fs-13 text-success mb-1">
-                    <i class="ri-map-pin-2-line me-1"></i> Georreferenciamento
+                    <i class="ri-map-pin-2-line me-1" aria-hidden="true"></i> MapLibre GL JS (Vetorial)
                   </div>
                   <div class="fs-12 text-muted">
-                    Leaflet nativo pronto para SRID 4326 / PostGIS em Locais, Bens e Transferências.
+                    Tiles vetoriais OpenStreetMap MT (Martin/Docker) + fallback gratuito OpenFreeMap (SRID 4326).
                   </div>
                 </div>
               </div>
               <div class="col-md-4">
                 <div class="p-3 rounded border bg-light-subtle">
                   <div class="fw-semibold fs-13 text-dark mb-1">
-                    <i class="ri-government-line me-1"></i> Padrão TCE / MCASP
+                    <i class="ri-government-line me-1" aria-hidden="true"></i> Padrão TCE / MCASP
                   </div>
                   <div class="fs-12 text-muted">
                     Estrutura pronta para depreciação NBC TSP 07, inventário anual e APLIC TCE-MT.
@@ -118,20 +111,20 @@ interface KpiSummaryCard {
           </div>
           <div class="card-body d-grid gap-2">
             <a *appHasPermission="'catalogo:READ'" routerLink="/organizacao/locais" class="btn btn-light text-start border d-flex justify-content-between align-items-center">
-              <span><i class="ri-map-pin-line text-primary me-2"></i> Organização & Locais</span>
-              <i class="ri-arrow-right-s-line text-muted"></i>
+              <span><i class="ri-map-pin-line text-primary me-2" aria-hidden="true"></i> Organização & Locais</span>
+              <i class="ri-arrow-right-s-line text-muted" aria-hidden="true"></i>
             </a>
             <a *appHasPermission="'catalogo:READ'" routerLink="/catalogo/materiais" class="btn btn-light text-start border d-flex justify-content-between align-items-center">
-              <span><i class="ri-book-open-line text-success me-2"></i> Catálogos Auxiliares</span>
-              <i class="ri-arrow-right-s-line text-muted"></i>
+              <span><i class="ri-book-open-line text-success me-2" aria-hidden="true"></i> Catálogos Auxiliares</span>
+              <i class="ri-arrow-right-s-line text-muted" aria-hidden="true"></i>
             </a>
             <a *appHasPermission="'patrimonio:READ'" routerLink="/inventario" class="btn btn-light text-start border d-flex justify-content-between align-items-center">
-              <span><i class="ri-clipboard-line text-warning me-2"></i> Inventário Anual</span>
-              <i class="ri-arrow-right-s-line text-muted"></i>
+              <span><i class="ri-clipboard-line text-warning me-2" aria-hidden="true"></i> Inventário Anual</span>
+              <i class="ri-arrow-right-s-line text-muted" aria-hidden="true"></i>
             </a>
             <a *appHasPermission="'integracao_tce:READ'" routerLink="/integracao-tce" class="btn btn-light text-start border d-flex justify-content-between align-items-center">
-              <span><i class="ri-government-line text-primary me-2"></i> Prestação de Contas (TCE)</span>
-              <i class="ri-arrow-right-s-line text-muted"></i>
+              <span><i class="ri-government-line text-primary me-2" aria-hidden="true"></i> Prestação de Contas (TCE)</span>
+              <i class="ri-arrow-right-s-line text-muted" aria-hidden="true"></i>
             </a>
           </div>
         </div>

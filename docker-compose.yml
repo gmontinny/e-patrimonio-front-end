@@ -1,7 +1,19 @@
 services:
+  tiles-mt:
+    image: ghcr.io/maplibre/martin:latest
+    restart: unless-stopped
+    ports:
+      - "${TILES_PORT:-3000}:3000"
+    volumes:
+      - ./map-data:/data:ro
+    command: ["/data"]
+
   frontend:
     build: .
+    restart: unless-stopped
     env_file:
       - .env
     ports:
       - "${FRONTEND_PORT:-4200}:80"
+    depends_on:
+      - tiles-mt
