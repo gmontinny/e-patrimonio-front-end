@@ -167,12 +167,9 @@ export const routes: Routes = [
         path: 'inventario',
         canActivate: [permissionGuard],
         title: 'Inventário Anual — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: {
-          title: 'Inventário Físico-Financeiro Anual',
-          phase: 'Fase 6',
-          permission: 'patrimonio:READ',
-        },
+        loadComponent: () =>
+          import('./features/inventario/inventario.component').then((m) => m.InventarioComponent),
+        data: { permission: 'patrimonio:READ' },
       },
       {
         path: 'integracao-tce',
@@ -189,8 +186,9 @@ export const routes: Routes = [
         path: 'relatorios',
         canActivate: [permissionGuard],
         title: 'Relatórios — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: { title: 'Central de Relatórios', phase: 'Fase 6', permission: 'patrimonio:READ' },
+        loadComponent: () =>
+          import('./features/relatorios/relatorios.component').then((m) => m.RelatoriosComponent),
+        data: { permission: 'patrimonio:READ' },
       },
 
       // ---- Fase 4: Organização Pública (Multi-UF) ----

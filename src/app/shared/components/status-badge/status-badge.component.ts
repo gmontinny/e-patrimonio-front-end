@@ -16,6 +16,7 @@ const STATUS_MAP: Readonly<Record<string, BadgeSpec>> = {
   RECUSADO: { label: 'Recusado', cssClass: 'bg-danger text-white', icon: 'ri-close-circle-line' },
   RECUSADA: { label: 'Recusada', cssClass: 'bg-danger text-white', icon: 'ri-close-circle-line' },
   VIGENTE: { label: 'Vigente', cssClass: 'bg-success text-white', icon: 'ri-file-check-line' },
+  ABERTO: { label: 'Aberto', cssClass: 'bg-info text-white', icon: 'ri-folder-open-line' },
   PLANEJADO: { label: 'Planejado', cssClass: 'bg-info text-white', icon: 'ri-calendar-line' },
   EM_ANDAMENTO: { label: 'Em Andamento', cssClass: 'bg-warning text-dark', icon: 'ri-loader-4-line' },
   ENCERRADO: { label: 'Encerrado', cssClass: 'bg-primary text-white', icon: 'ri-lock-line' },
