@@ -20,6 +20,10 @@ export const refreshTokenInterceptor: HttpInterceptorFn = (req, next) => {
       }
 
       return authService.refreshTokens().pipe(
+        catchError((refreshError) => {
+          authService.clearSessionAndRedirect(router.url);
+          return throwError(() => refreshError);
+        }),
         switchMap((tokens) => {
           const retriedReq = req.clone({
             context: req.context.set(SKIP_AUTH_REFRESH, true),
@@ -27,11 +31,14 @@ export const refreshTokenInterceptor: HttpInterceptorFn = (req, next) => {
               Authorization: `Bearer ${tokens.accessToken}`,
             },
           });
-          return next(retriedReq);
-        }),
-        catchError((refreshError) => {
-          authService.clearSessionAndRedirect(router.url);
-          return throwError(() => refreshError);
+          return next(retriedReq).pipe(
+            catchError((retryError: unknown) => {
+              if (retryError instanceof HttpErrorResponse && retryError.status === 401) {
+                authService.clearSessionAndRedirect(router.url);
+              }
+              return throwError(() => retryError);
+            }),
+          );
         }),
       );
     }),

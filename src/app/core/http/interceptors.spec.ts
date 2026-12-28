@@ -84,4 +84,26 @@ describe('HTTP Functional Interceptors', () => {
     expect(toastService.toasts()).toHaveLength(1);
     expect(toastService.toasts()[0].title).toBe('Acesso negado');
   });
+
+  it('não deve limpar a sessão se a retentativa após refresh retornar 403 (erro de permissão, não de token)', () => {
+    tokenStorage.setTokens('expired-jwt', 'valid-refresh');
+    authService.accessToken.set('expired-jwt');
+
+    let caughtStatus = 0;
+    http.get('/api/v1/roles').subscribe({
+      error: (err) => {
+        caughtStatus = err.status;
+      },
+    });
+
+    httpMock.expectOne('/api/v1/roles').flush({}, { status: 401, statusText: 'Unauthorized' });
+    httpMock.expectOne('/api/v1/auth/refresh').flush({
+      accessToken: 'fresh-jwt',
+      refreshToken: 'next-refresh',
+    });
+    httpMock.expectOne('/api/v1/roles').flush({}, { status: 403, statusText: 'Forbidden' });
+
+    expect(caughtStatus).toBe(403);
+    expect(authService.isAuthenticated()).toBe(true);
+  });
 });
