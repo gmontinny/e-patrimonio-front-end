@@ -261,7 +261,7 @@ npm test
 npx ng test --watch=false
 ```
 
-### Cobertura Atual (38 testes / 17 suítes passando)
+### Cobertura Atual (40 testes / 18 suítes passando)
 - `src/app/app.spec.ts` — bootstrap da aplicação
 - `src/app/core/services/layout-state.service.spec.ts` — tema institucional MT, alternância claro/escuro e reset
 - `src/app/core/services/map-style.service.spec.ts` — detecção do servidor vetorial local MT (`Martin`), fallback OpenFreeMap e resolução absoluta de URLs para o Web Worker
@@ -279,6 +279,7 @@ npx ng test --watch=false
 - `src/app/features/patrimonio/patrimonio.service.spec.ts` — cadastro/edição de bens sem `usuarioId`, aceite/recusa de transferência com `version`, depreciação e baixa patrimonial
 - `src/app/features/inventario/inventario.service.spec.ts` — criação de campanha, histórico recente, `iniciar` e `encerrar` com `version`
 - `src/app/features/relatorios/csv-export.util.spec.ts` — exportação CSV UTF-8 com BOM, delimitador `;` e escape de aspas para Excel PT-BR
+- `src/app/features/integracao-tce/integracao-tce.service.spec.ts` — listagem dinâmica de layouts TCE via HAL, registro de protocolo com `version`, extração de nome do arquivo binário e mapeamento de links HATEOAS de correção
 
 ---
 
@@ -293,5 +294,5 @@ npx ng test --watch=false
 | **Fase 4** | Cadastros Base: Identidade & Matriz de Permissões, Organização Pública (Multi-UF + Mapa em Locais) e Catálogos Auxiliares | Concluída |
 | **Fase 5** | Núcleo de Patrimônio: Bens (Ficha em Abas), Transferências (Mapa + Aceite/Recusa), Termos, Depreciação (ApexCharts) e Baixa Patrimonial | Concluída |
 | **Fase 6** | Inventário Físico-Financeiro Anual, Dashboard Gerencial com dados reais e Central de Relatórios | Concluída |
-| **Fase 7** | Prestação de Contas TCE (`NACIONAL_MCASP` + `APLIC TCE-MT`: pré-validação, download XML/ZIP, XSD e protocolo) | Próxima |
-| **Fase 8** | Revisão final de performance, acessibilidade, testes E2E e entrega Docker | Planejada |
+| **Fase 7** | Prestação de Contas TCE (`NACIONAL_MCASP` + `APLIC TCE-MT`: pré-validação, download XML/ZIP, XSD e protocolo) | Concluída |
+| **Fase 8** | Revisão final de performance, acessibilidade, testes E2E e entrega Docker | Próxima |

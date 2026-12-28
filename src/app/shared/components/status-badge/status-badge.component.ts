@@ -25,11 +25,14 @@ const STATUS_MAP: Readonly<Record<string, BadgeSpec>> = {
   OUTRO_SETOR: { label: 'Outro Setor', cssClass: 'bg-warning text-dark', icon: 'ri-map-pin-line' },
   SEM_TOMBAMENTO: { label: 'Sem Tombamento', cssClass: 'bg-warning text-dark', icon: 'ri-price-tag-3-line' },
   VALIDADA: { label: 'Validada', cssClass: 'bg-success text-white', icon: 'ri-shield-check-line' },
+  PRE_VALIDADA: { label: 'Pré-Validada', cssClass: 'bg-info text-white', icon: 'ri-shield-check-line' },
+  GERADA_VALIDADA: { label: 'Gerada e Validada (XSD)', cssClass: 'bg-success text-white', icon: 'ri-file-zip-line' },
   ENVIADA: { label: 'Enviada', cssClass: 'bg-primary text-white', icon: 'ri-send-plane-line' },
-  ACEITA: { label: 'Aceita', cssClass: 'bg-success text-white', icon: 'ri-checkbox-circle-line' },
+  ACEITA: { label: 'Aceita / Protocolada', cssClass: 'bg-success text-white', icon: 'ri-checkbox-circle-line' },
   REJEITADA: { label: 'Rejeitada', cssClass: 'bg-danger text-white', icon: 'ri-close-circle-line' },
   GERADA: { label: 'Gerada', cssClass: 'bg-info text-white', icon: 'ri-file-zip-line' },
-  ERRO: { label: 'Erro', cssClass: 'bg-danger text-white', icon: 'ri-error-warning-line' },
+  ERRO: { label: 'Erro Impeditivo', cssClass: 'bg-danger text-white', icon: 'ri-error-warning-line' },
+  AVISO: { label: 'Aviso', cssClass: 'bg-warning text-dark', icon: 'ri-alert-line' },
   ALERTA: { label: 'Alerta', cssClass: 'bg-warning text-dark', icon: 'ri-alert-line' },
 };
 

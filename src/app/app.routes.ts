@@ -4,11 +4,6 @@ import { permissionGuard } from './core/auth/permission.guard';
 import { AuthenticationLayoutComponent } from './layout/authentication-layout/authentication-layout.component';
 import { MainLayoutComponent } from './layout/main-layout/main-layout.component';
 
-const loadPlaceholder = () =>
-  import('./shared/components/module-placeholder/module-placeholder.component').then(
-    (m) => m.ModulePlaceholderComponent,
-  );
-
 const loadCatalogoSimples = () =>
   import('./features/catalogo/simples/catalogo-simples.component').then(
     (m) => m.CatalogoSimplesComponent,
@@ -175,12 +170,11 @@ export const routes: Routes = [
         path: 'integracao-tce',
         canActivate: [permissionGuard],
         title: 'Prestação de Contas TCE — e-Patrimônio',
-        loadComponent: loadPlaceholder,
-        data: {
-          title: 'Prestação de Contas (TCE / MCASP)',
-          phase: 'Fase 7',
-          permission: 'integracao_tce:READ',
-        },
+        loadComponent: () =>
+          import('./features/integracao-tce/integracao-tce.component').then(
+            (m) => m.IntegracaoTceComponent,
+          ),
+        data: { permission: 'integracao_tce:READ' },
       },
       {
         path: 'relatorios',
