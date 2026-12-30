@@ -33,6 +33,7 @@ export interface ParsedProblemDetail {
   readonly fields: readonly ProblemFieldError[];
   readonly criticas: readonly string[];
   readonly retryAfterSeconds: number | null;
+  readonly correlationId: string | null;
 }
 
 /**
@@ -129,6 +130,8 @@ function buildParsedProblemDetail(
   const retryAfterHeader = error.headers?.get('Retry-After');
   const retryAfterParsed = retryAfterHeader ? Number.parseInt(retryAfterHeader, 10) : Number.NaN;
   const retryAfterSeconds = Number.isFinite(retryAfterParsed) ? retryAfterParsed : null;
+  const correlationId =
+    error.headers?.get('X-Correlation-Id') ?? error.headers?.get('x-correlation-id') ?? null;
 
   let defaultTitle = body?.title ?? 'Erro na operação';
   let defaultDetail = body?.detail ?? 'Não foi possível concluir a solicitação.';
@@ -169,5 +172,6 @@ function buildParsedProblemDetail(
     fields: parseProblemFields(body?.campos),
     criticas: Array.isArray(body?.criticas) ? body.criticas : [],
     retryAfterSeconds,
+    correlationId,
   };
 }

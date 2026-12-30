@@ -10,9 +10,57 @@ export type HalResource<T> = T & {
   readonly _links?: HalLinks;
 };
 
+export interface HalPageMetadata {
+  readonly size: number;
+  readonly totalElements: number;
+  readonly totalPages: number;
+  readonly number: number;
+}
+
 export interface HalCollection<T> {
   readonly _embedded?: Readonly<Record<string, readonly HalResource<T>[]>>;
   readonly _links?: HalLinks;
+  readonly page?: HalPageMetadata;
+}
+
+export type HalPagedCollection<T> = HalCollection<T> & {
+  readonly page?: HalPageMetadata;
+};
+
+export interface HalPageResult<T> {
+  readonly items: readonly HalResource<T>[];
+  readonly page: HalPageMetadata;
+  readonly links?: HalLinks;
+}
+
+export interface PageQueryParams {
+  readonly page?: number;
+  readonly size?: number;
+  readonly sort?: string | null;
+}
+
+/**
+ * Extrai itens e metadados de paginação de uma resposta Spring HATEOAS `PagedModel`,
+ * preservando compatibilidade caso o endpoint retorne lista simples sem `page`.
+ */
+export function extractHalPage<T>(
+  response: HalPagedCollection<T> | readonly T[] | null | undefined,
+  embeddedKey?: string,
+): HalPageResult<T> {
+  const items = extractHalList<T>(response, embeddedKey);
+  const rawPage =
+    response && !Array.isArray(response) ? (response as HalPagedCollection<T>).page : undefined;
+  const links =
+    response && !Array.isArray(response) ? (response as HalPagedCollection<T>)._links : undefined;
+
+  const page: HalPageMetadata = rawPage ?? {
+    size: items.length || 20,
+    totalElements: items.length,
+    totalPages: items.length > 0 ? 1 : 0,
+    number: 0,
+  };
+
+  return { items, page, links };
 }
 
 /**

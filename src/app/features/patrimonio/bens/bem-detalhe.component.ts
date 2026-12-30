@@ -15,6 +15,8 @@ import { catchError } from 'rxjs/operators';
 import { AccountProfile } from '../../../core/auth/auth.model';
 import { ParsedProblemDetail, parseBlobHttpError, parseHttpError } from '../../../core/http/problem-detail.model';
 import { ToastService } from '../../../core/services/toast.service';
+import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
+import { ImageUploadComponent } from '../../../shared/components/image-upload/image-upload.component';
 import { MapViewerComponent } from '../../../shared/components/map/map-viewer.component';
 import { MapMarkerItem } from '../../../shared/components/map/map.model';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
@@ -30,6 +32,7 @@ import { OrganizacaoService } from '../../organizacao/organizacao.service';
 import { RelatorioService } from '../../relatorios/relatorio.service';
 import { BemItem, SituacaoBem } from '../patrimonio.model';
 import { PatrimonioService } from '../patrimonio.service';
+import { BemAnexosTabComponent } from './tabs/bem-anexos-tab.component';
 import { BemBaixaTabComponent } from './tabs/bem-baixa-tab.component';
 import { BemDepreciacaoTabComponent } from './tabs/bem-depreciacao-tab.component';
 import { BemTermosTabComponent } from './tabs/bem-termos-tab.component';
@@ -37,6 +40,7 @@ import { BemTransferenciasTabComponent } from './tabs/bem-transferencias-tab.com
 
 export type BemTabKey =
   | 'geral'
+  | 'anexos'
   | 'mapa'
   | 'transferencias'
   | 'termos'
@@ -51,9 +55,11 @@ export type BemTabKey =
     PageHeaderComponent,
     ProblemAlertComponent,
     StatusBadgeComponent,
+    ImageUploadComponent,
     MapViewerComponent,
     HasPermissionDirective,
     UppercaseDirective,
+    BemAnexosTabComponent,
     BemTransferenciasTabComponent,
     BemTermosTabComponent,
     BemDepreciacaoTabComponent,
@@ -147,6 +153,11 @@ export type BemTabKey =
               </button>
             </li>
             <li class="nav-item">
+              <button type="button" class="nav-link" [class.active]="activeTab() === 'anexos'" (click)="setTab('anexos')">
+                <i class="ri-attachment-2 me-1" aria-hidden="true"></i> Anexos / Documentos
+              </button>
+            </li>
+            <li class="nav-item">
               <button type="button" class="nav-link" [class.active]="activeTab() === 'mapa'" (click)="setTab('mapa')">
                 <i class="ri-map-pin-2-line me-1" aria-hidden="true"></i> Mapa / Localização
               </button>
@@ -185,9 +196,24 @@ export type BemTabKey =
                 </div>
               }
 
+              <div class="mb-4 pb-3 border-bottom">
+                <app-image-upload
+                  label="Foto Principal do Bem (Silo S3)"
+                  [currentImageUrl]="bemImagemUrl()"
+                  [revision]="imagemRevision()"
+                  [hasImage]="!!current.imagem"
+                  [allowRemove]="true"
+                  [disabled]="current.statusBaixa"
+                  [uploading]="uploadingFoto()"
+                  previewSize="96px"
+                  (fileSelected)="onBemFotoSelected($event)"
+                  (removeRequested)="onBemFotoRemove()"
+                />
+              </div>
+
               <form [formGroup]="editForm" (ngSubmit)="saveGeneral()" novalidate>
                 <div class="row g-3">
-                  <div class="col-md-4">
+                  <div class="col-md-6">
                     <label class="form-label fw-medium">Situação *</label>
                     <select class="form-select" formControlName="situacao" [attr.disabled]="current.statusBaixa ? true : null">
                       <option value="ATIVO">ATIVO</option>
@@ -195,23 +221,13 @@ export type BemTabKey =
                     </select>
                   </div>
 
-                  <div class="col-md-4">
+                  <div class="col-md-6">
                     <label class="form-label fw-medium">Número de Série (Serial)</label>
                     <input
                       type="text"
                       class="form-control"
                       appUppercase
                       formControlName="serial"
-                      [readOnly]="current.statusBaixa"
-                    />
-                  </div>
-
-                  <div class="col-md-4">
-                    <label class="form-label fw-medium">URL da Imagem / Foto</label>
-                    <input
-                      type="text"
-                      class="form-control"
-                      formControlName="imagem"
                       [readOnly]="current.statusBaixa"
                     />
                   </div>
@@ -225,17 +241,6 @@ export type BemTabKey =
                       [readOnly]="current.statusBaixa"
                     ></textarea>
                   </div>
-
-                  @if (editForm.controls.imagem.value) {
-                    <div class="col-md-12">
-                      <img
-                        [src]="editForm.controls.imagem.value"
-                        alt="Imagem do bem patrimonial"
-                        class="rounded border"
-                        style="max-height: 180px; object-fit: contain"
-                      />
-                    </div>
-                  }
                 </div>
 
                 @if (!current.statusBaixa) {
@@ -254,6 +259,10 @@ export type BemTabKey =
                   </div>
                 }
               </form>
+            }
+
+            @case ('anexos') {
+              <app-bem-anexos-tab [bem]="current" />
             }
 
             @case ('mapa') {
@@ -312,6 +321,7 @@ export class BemDetalheComponent implements OnInit {
   private readonly relatorioService = inject(RelatorioService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toastService = inject(ToastService);
 
   readonly id = input.required<string>();
@@ -326,8 +336,15 @@ export class BemDetalheComponent implements OnInit {
   protected readonly activeTab = signal<BemTabKey>('geral');
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
+  protected readonly uploadingFoto = signal(false);
+  protected readonly imagemRevision = signal(0);
   protected readonly emittingTermo = signal(false);
   protected readonly problem = signal<ParsedProblemDetail | null>(null);
+
+  protected readonly bemImagemUrl = computed(() => {
+    const b = this.bem();
+    return b && b.imagem ? this.patrimonioService.getBemImagemUrl(b.id) : null;
+  });
 
   protected readonly materialLabel = computed(() => {
     const b = this.bem();
@@ -431,6 +448,63 @@ export class BemDetalheComponent implements OnInit {
             imagem: res.bem.imagem ?? '',
             observacao: res.bem.observacao ?? '',
           });
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            this.problem.set(parseHttpError(err));
+          }
+        },
+      });
+  }
+
+  protected onBemFotoSelected(file: File): void {
+    const current = this.bem();
+    if (!current || current.statusBaixa) {
+      return;
+    }
+    this.uploadingFoto.set(true);
+    this.problem.set(null);
+    this.patrimonioService
+      .uploadBemImagem(current.id, file)
+      .pipe(finalize(() => this.uploadingFoto.set(false)))
+      .subscribe({
+        next: (updated) => {
+          this.bem.set(updated);
+          this.editForm.patchValue({ imagem: updated.imagem ?? '' });
+          this.imagemRevision.update((n) => n + 1);
+          this.toastService.success('Foto do bem enviada com sucesso para o Silo S3.');
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            this.problem.set(parseHttpError(err));
+          }
+        },
+      });
+  }
+
+  protected async onBemFotoRemove(): Promise<void> {
+    const current = this.bem();
+    if (!current || current.statusBaixa) {
+      return;
+    }
+    const ok = await this.confirmDialog.confirm({
+      title: 'Remover Foto do Bem',
+      text: `Deseja remover a foto principal do bem ${current.id}?`,
+      confirmButtonText: 'Sim, remover',
+      danger: true,
+    });
+    if (!ok) {
+      return;
+    }
+    this.uploadingFoto.set(true);
+    this.patrimonioService
+      .removeBemImagem(current.id)
+      .pipe(finalize(() => this.uploadingFoto.set(false)))
+      .subscribe({
+        next: () => {
+          this.toastService.success('Foto principal removida.');
+          this.imagemRevision.update((n) => n + 1);
+          this.loadAll();
         },
         error: (err: unknown) => {
           if (err instanceof HttpErrorResponse) {

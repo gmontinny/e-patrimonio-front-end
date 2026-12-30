@@ -29,6 +29,11 @@ export interface RelatorioDepreciacaoPcaspFilter {
   readonly competencia?: string | null;
 }
 
+export interface RelatorioImoveisFilter {
+  readonly tipoImovel?: string | null;
+  readonly situacaoFundiaria?: string | null;
+}
+
 export interface RelatorioFileResult {
   readonly blob: Blob;
   readonly filename: string;

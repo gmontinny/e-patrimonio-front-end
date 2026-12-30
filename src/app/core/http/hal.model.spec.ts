@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { extractHalList, getHalHref } from './hal.model';
+import { extractHalList, extractHalPage, getHalHref } from './hal.model';
 import { parseHttpError, parseProblemFields } from './problem-detail.model';
 
 describe('HAL & ProblemDetail helpers', () => {
@@ -44,11 +44,26 @@ describe('HAL & ProblemDetail helpers', () => {
   it('deve interpretar cabeçalho Retry-After em erros 429', () => {
     const error = new HttpErrorResponse({
       status: 429,
-      headers: new HttpHeaders({ 'Retry-After': '45' }),
+      headers: new HttpHeaders({
+        'Retry-After': '45',
+        'X-Correlation-Id': 'corr-abc-999',
+      }),
     });
     const parsed = parseHttpError(error);
     expect(parsed.status).toBe(429);
     expect(parsed.retryAfterSeconds).toBe(45);
+    expect(parsed.correlationId).toBe('corr-abc-999');
     expect(parsed.detail).toContain('45s');
+  });
+
+  it('deve extrair metadados de paginação PagedModel com extractHalPage', () => {
+    const paged = extractHalPage<{ id: string }>({
+      _embedded: { bemResponseList: [{ id: 'MT-01' }] },
+      page: { size: 10, totalElements: 42, totalPages: 5, number: 1 },
+    });
+    expect(paged.items).toHaveLength(1);
+    expect(paged.page.totalElements).toBe(42);
+    expect(paged.page.totalPages).toBe(5);
+    expect(paged.page.number).toBe(1);
   });
 });

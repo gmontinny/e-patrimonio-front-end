@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { formatCpf, stripNonDigits } from '../../../core/auth/auth.model';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -19,7 +19,7 @@ function cpfLengthValidator(control: AbstractControl<string>): ValidationErrors 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="card custom-card shadow-sm border-0" style="width: 100%; max-width: 430px">
@@ -81,7 +81,12 @@ function cpfLengthValidator(control: AbstractControl<string>): ValidationErrors 
           </div>
 
           <div class="mb-4">
-            <label for="login-password" class="form-label fw-medium">Senha</label>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label for="login-password" class="form-label fw-medium mb-0">Senha</label>
+              <a routerLink="/auth/esqueci-senha" class="fs-12 text-primary text-decoration-none">
+                Esqueceu sua senha?
+              </a>
+            </div>
             <div class="input-group">
               <input
                 id="login-password"

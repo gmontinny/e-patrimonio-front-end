@@ -9,6 +9,7 @@ import {
   RelatorioBaixasFilter,
   RelatorioDepreciacaoPcaspFilter,
   RelatorioFileResult,
+  RelatorioImoveisFilter,
   RelatorioPatrimonioFilter,
   RelatorioTransferenciasFilter,
   TipoRelatorioMovimentacao,
@@ -160,6 +161,26 @@ export class RelatorioService {
       params,
       formato,
       `inventario-conclusivo-${inventarioId}.${ext}`,
+    );
+  }
+
+  emitirImoveisAnalitico(
+    filter: RelatorioImoveisFilter = {},
+    formato: FormatoRelatorio = 'PDF',
+    download = false,
+  ): Observable<RelatorioFileResult> {
+    const params = this.buildParams({
+      tipoImovel: filter.tipoImovel,
+      situacaoFundiaria: filter.situacaoFundiaria,
+      formato,
+      download,
+    });
+    const ext = formato.toLowerCase();
+    return this.fetchBlob(
+      `${this.baseUrl}/imoveis/analitico`,
+      params,
+      formato,
+      `imoveis-analitico.${ext}`,
     );
   }
 

@@ -124,4 +124,18 @@ describe('AuthService', () => {
     expect(tokenStorage.getAccessToken()).toBeNull();
     expect(tokenStorage.getRefreshToken()).toBeNull();
   });
+
+  it('deve enviar forgotPassword com CPF normalizado e resetPassword com token', () => {
+    service.forgotPassword('000.000.000-00').subscribe();
+    const forgotReq = httpMock.expectOne('/api/v1/auth/forgot-password');
+    expect(forgotReq.request.method).toBe('POST');
+    expect(forgotReq.request.body).toEqual({ cpf: '00000000000' });
+    forgotReq.flush(null, { status: 202, statusText: 'Accepted' });
+
+    service.resetPassword(' tok-123 ', 'novaSenha123').subscribe();
+    const resetReq = httpMock.expectOne('/api/v1/auth/reset-password');
+    expect(resetReq.request.method).toBe('POST');
+    expect(resetReq.request.body).toEqual({ token: 'tok-123', newPassword: 'novaSenha123' });
+    resetReq.flush(null, { status: 204, statusText: 'No Content' });
+  });
 });

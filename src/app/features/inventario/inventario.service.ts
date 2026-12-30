@@ -2,7 +2,14 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { API_URL } from '../../core/config/app-config';
-import { HalCollection, extractHalList } from '../../core/http/hal.model';
+import {
+  HalCollection,
+  HalPageResult,
+  HalPagedCollection,
+  PageQueryParams,
+  extractHalList,
+  extractHalPage,
+} from '../../core/http/hal.model';
 import {
   CriarInventarioRequest,
   InventarioConferenciaItem,
@@ -13,6 +20,11 @@ import {
 
 const RECENT_INVENTARIOS_KEY = 'epatrimonio.recent_inventarios';
 
+export interface InventariosQueryParams extends PageQueryParams {
+  readonly unidadeGestoraId?: number | null;
+  readonly exercicio?: number | null;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -22,6 +34,23 @@ export class InventarioService {
 
   private get baseUrl(): string {
     return `${this.apiUrl}/patrimonio/inventarios`;
+  }
+
+  listarPaged(query: InventariosQueryParams = {}): Observable<HalPageResult<InventarioItem>> {
+    let params = new HttpParams();
+    if (query.unidadeGestoraId != null) {
+      params = params.set('unidadeGestoraId', query.unidadeGestoraId);
+    }
+    if (query.exercicio != null) {
+      params = params.set('exercicio', query.exercicio);
+    }
+    if (query.page != null) params = params.set('page', query.page);
+    if (query.size != null) params = params.set('size', query.size);
+    if (query.sort?.trim()) params = params.set('sort', query.sort.trim());
+
+    return this.http
+      .get<HalPagedCollection<InventarioItem>>(this.baseUrl, { params })
+      .pipe(map((res) => extractHalPage<InventarioItem>(res)));
   }
 
   criar(payload: CriarInventarioRequest): Observable<{ id: number | null }> {

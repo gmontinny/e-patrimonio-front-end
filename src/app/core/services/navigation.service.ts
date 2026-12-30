@@ -38,6 +38,14 @@ const INSTITUTIONAL_MENU: readonly NavItem[] = [
     recurso: 'patrimonio',
   },
   {
+    id: 'imoveis',
+    title: 'Bens Imóveis (GIS)',
+    type: 'link',
+    icon: 'ri-building-4-line',
+    path: '/patrimonio/imoveis',
+    recurso: 'patrimonio',
+  },
+  {
     id: 'movimentacoes',
     title: 'Ciclo de Vida',
     type: 'sub',
@@ -59,9 +67,16 @@ const INSTITUTIONAL_MENU: readonly NavItem[] = [
       },
       {
         id: 'depreciacao',
-        title: 'Depreciação Patrimonial',
+        title: 'Depreciação Individual',
         type: 'link',
         path: '/patrimonio/depreciacao',
+        recurso: 'patrimonio',
+      },
+      {
+        id: 'depreciacao-lote',
+        title: 'Fechamento em Lote',
+        type: 'link',
+        path: '/patrimonio/depreciacao-lote',
         recurso: 'patrimonio',
       },
       {

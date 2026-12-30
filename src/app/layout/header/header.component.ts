@@ -6,12 +6,20 @@ import { AuthService } from '../../core/auth/auth.service';
 import { LayoutStateService } from '../../core/services/layout-state.service';
 import { NavigationService } from '../../core/services/navigation.service';
 import { ToastService } from '../../core/services/toast.service';
+import { AuthenticatedMediaComponent } from '../../shared/components/authenticated-media/authenticated-media.component';
 import { SwitcherComponent } from '../switcher/switcher.component';
 
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [RouterLink, NgbDropdown, NgbDropdownToggle, NgbDropdownMenu, NgbDropdownItem],
+  imports: [
+    RouterLink,
+    NgbDropdown,
+    NgbDropdownToggle,
+    NgbDropdownMenu,
+    NgbDropdownItem,
+    AuthenticatedMediaComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     `
@@ -147,8 +155,15 @@ import { SwitcherComponent } from '../switcher/switcher.component';
               ngbDropdownToggle
             >
               <div class="d-flex align-items-center gap-2">
-                <span class="avatar avatar-sm avatar-rounded bg-primary text-white fw-semibold">
-                  {{ userInitials() }}
+                <span class="avatar avatar-sm avatar-rounded overflow-hidden bg-primary text-white fw-semibold p-0">
+                  <app-authenticated-media
+                    class="w-100 h-100"
+                    [src]="userAvatarUrl()"
+                    [revision]="userAvatarRevision()"
+                    [alt]="userDisplayName()"
+                    [fallbackText]="userInitials()"
+                    placeholderClass="bg-primary text-white fs-12"
+                  />
                 </span>
                 <div class="d-none d-lg-block text-start lh-sm">
                   <span class="d-block fw-semibold fs-13 text-default">{{ userDisplayName() }}</span>
@@ -223,6 +238,8 @@ export class HeaderComponent {
   protected readonly userDisplayName = this.authService.displayName;
   protected readonly userRoleLabel = this.authService.roleLabel;
   protected readonly userInitials = this.authService.initials;
+  protected readonly userAvatarUrl = this.authService.avatarUrl;
+  protected readonly userAvatarRevision = this.authService.avatarRevision;
   protected readonly userEmail = computed(() => this.authService.currentUser()?.email ?? '');
 
   protected readonly filteredNavItems = computed(() => {

@@ -73,10 +73,29 @@ import { IdentidadeService } from '../identidade.service';
       [columns]="columns()"
       [actions]="actions"
       [loading]="loading()"
-      searchPlaceholder="Buscar por CPF, nome, e-mail ou perfil..."
+      [serverPagination]="true"
+      [totalItems]="totalAccounts()"
+      searchPlaceholder="Buscar por CPF, nome ou e-mail..."
       emptyTitle="Nenhum usuário cadastrado"
       (actionClick)="onAction($event)"
-    />
+      (pageChange)="onPageChange($event)"
+      (searchChange)="onSearchChange($event)"
+      (sortChange)="onSortChange($event)"
+    >
+      <div table-filters>
+        <select
+          class="form-select form-select-sm"
+          style="width: auto"
+          aria-label="Filtrar por status da conta"
+          [value]="activeFilter()"
+          (change)="onActiveFilter($event)"
+        >
+          <option value="ALL">Todos os status</option>
+          <option value="true">Somente ativos</option>
+          <option value="false">Somente inativos</option>
+        </select>
+      </div>
+    </app-data-table>
 
     <!-- Modal Criar / Editar Usuário -->
     <ng-template #userModal let-modal>
@@ -225,6 +244,12 @@ export class UsuariosComponent implements OnInit {
   protected readonly problem = signal<ParsedProblemDetail | null>(null);
   protected readonly editingUser = signal<AccountProfile | null>(null);
   protected readonly selectedForPassword = signal<AccountProfile | null>(null);
+  protected readonly searchTerm = signal('');
+  protected readonly activeFilter = signal<'ALL' | 'true' | 'false'>('ALL');
+  protected readonly pageIndex = signal(0);
+  protected readonly pageSize = signal(10);
+  protected readonly sortParam = signal<string | null>(null);
+  protected readonly totalAccounts = signal(0);
 
   protected readonly columns = signal<readonly DataTableColumn<AccountProfile>[]>([]);
 
@@ -264,13 +289,14 @@ export class UsuariosComponent implements OnInit {
     this.problem.set(null);
 
     forkJoin({
-      accounts: this.service.listAccounts(),
+      accountsPage: this.service.listAccountsPaged(this.buildQuery()),
       roles: this.service.listRoles().pipe(catchError(() => of([] as readonly RoleItem[]))),
     })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: ({ accounts, roles }) => {
-          this.accounts.set(accounts);
+        next: ({ accountsPage, roles }) => {
+          this.accounts.set(accountsPage.items);
+          this.totalAccounts.set(accountsPage.page.totalElements);
           this.roles.set(roles);
         },
         error: (err: unknown) => {
@@ -279,6 +305,60 @@ export class UsuariosComponent implements OnInit {
           }
         },
       });
+  }
+
+  protected loadAccountsPage(): void {
+    this.loading.set(true);
+    this.problem.set(null);
+    this.service
+      .listAccountsPaged(this.buildQuery())
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.accounts.set(res.items);
+          this.totalAccounts.set(res.page.totalElements);
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            this.problem.set(parseHttpError(err));
+          }
+        },
+      });
+  }
+
+  protected onPageChange(event: { page: number; pageSize: number }): void {
+    this.pageIndex.set(Math.max(0, event.page - 1));
+    this.pageSize.set(event.pageSize);
+    this.loadAccountsPage();
+  }
+
+  protected onSearchChange(term: string): void {
+    this.searchTerm.set(term);
+    this.pageIndex.set(0);
+    this.loadAccountsPage();
+  }
+
+  protected onSortChange(event: { key: string; direction: 'asc' | 'desc' }): void {
+    this.sortParam.set(`${event.key},${event.direction}`);
+    this.pageIndex.set(0);
+    this.loadAccountsPage();
+  }
+
+  protected onActiveFilter(event: Event): void {
+    this.activeFilter.set((event.target as HTMLSelectElement).value as 'ALL' | 'true' | 'false');
+    this.pageIndex.set(0);
+    this.loadAccountsPage();
+  }
+
+  private buildQuery() {
+    const activeVal = this.activeFilter();
+    return {
+      busca: this.searchTerm().trim() || null,
+      active: activeVal === 'ALL' ? null : activeVal === 'true',
+      page: this.pageIndex(),
+      size: this.pageSize(),
+      sort: this.sortParam(),
+    };
   }
 
   protected openCreateModal(): void {

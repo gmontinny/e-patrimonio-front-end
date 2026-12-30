@@ -98,6 +98,14 @@ describe('RelatorioService (JasperReports 7.x)', () => {
       '/api/v1/relatorios/inventarios/9/conclusivo?formato=XLSX&download=true',
     );
     invReq.flush(new Blob(['xlsx']));
+
+    service
+      .emitirImoveisAnalitico({ tipoImovel: 'TERRENO', situacaoFundiaria: 'REGULARIZADO' }, 'PDF', false)
+      .subscribe();
+    const imvReq = httpMock.expectOne(
+      '/api/v1/relatorios/imoveis/analitico?tipoImovel=TERRENO&situacaoFundiaria=REGULARIZADO&formato=PDF&download=false',
+    );
+    imvReq.flush(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
   });
 
   it('deve decodificar ProblemDetail RFC 9457 retornado dentro de um Blob de erro', async () => {

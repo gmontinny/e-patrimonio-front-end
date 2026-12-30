@@ -9,7 +9,14 @@ import {
   stripNonDigits,
 } from '../../core/auth/auth.model';
 import { API_URL } from '../../core/config/app-config';
-import { HalCollection, extractHalList } from '../../core/http/hal.model';
+import {
+  HalCollection,
+  HalPageResult,
+  HalPagedCollection,
+  PageQueryParams,
+  extractHalList,
+  extractHalPage,
+} from '../../core/http/hal.model';
 import {
   CreateAccountRequest,
   PermissaoSaveRequest,
@@ -22,6 +29,11 @@ import {
   StatusUpdateRequest,
 } from './identidade.model';
 
+export interface AccountsQueryParams extends PageQueryParams {
+  readonly busca?: string | null;
+  readonly active?: boolean | null;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -31,10 +43,26 @@ export class IdentidadeService {
 
   // ---- Contas de Usuário ----
 
-  listAccounts(): Observable<readonly AccountProfile[]> {
+  listAccounts(size = 200): Observable<readonly AccountProfile[]> {
+    const params = new HttpParams().set('size', size);
     return this.http
-      .get<HalCollection<AccountProfile>>(`${this.apiUrl}/accounts`)
+      .get<HalPagedCollection<AccountProfile>>(`${this.apiUrl}/accounts`, { params })
       .pipe(map((res) => extractHalList<AccountProfile>(res)));
+  }
+
+  listAccountsPaged(query: AccountsQueryParams = {}): Observable<HalPageResult<AccountProfile>> {
+    let params = new HttpParams();
+    if (query.busca?.trim()) params = params.set('busca', query.busca.trim());
+    if (query.active !== null && query.active !== undefined) {
+      params = params.set('active', String(query.active));
+    }
+    if (query.page != null) params = params.set('page', query.page);
+    if (query.size != null) params = params.set('size', query.size);
+    if (query.sort?.trim()) params = params.set('sort', query.sort.trim());
+
+    return this.http
+      .get<HalPagedCollection<AccountProfile>>(`${this.apiUrl}/accounts`, { params })
+      .pipe(map((res) => extractHalPage<AccountProfile>(res)));
   }
 
   createAccount(payload: CreateAccountRequest): Observable<void> {

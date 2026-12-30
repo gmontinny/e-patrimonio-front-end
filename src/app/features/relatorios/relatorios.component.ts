@@ -17,6 +17,7 @@ import {
 import { ToastService } from '../../core/services/toast.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { ProblemAlertComponent } from '../../shared/components/problem-alert/problem-alert.component';
+import { SITUACOES_FUNDIARIAS, TIPOS_IMOVEL } from '../imoveis/imovel.model';
 import { InventarioService } from '../inventario/inventario.service';
 import {
   EnteItem,
@@ -37,6 +38,7 @@ export type RelatorioCatalogId =
   | 'patrimonio-analitico'
   | 'patrimonio-sintetico'
   | 'patrimonio-simplificado'
+  | 'imoveis-analitico'
   | 'transferencias-analitico'
   | 'transferencias-sintetico'
   | 'baixas-analitico'
@@ -79,6 +81,14 @@ const RELATORIO_CARDS: readonly RelatorioCardDef[] = [
     description: 'Listagem rápida de campo para conferência física por unidade ou local.',
     icon: 'ri-list-check-2',
     badge: 'Campo',
+  },
+  {
+    id: 'imoveis-analitico',
+    category: 'Patrimônio',
+    title: 'Bens Imóveis Analítico',
+    description: 'Relação fundiária oficial com matrícula, CAR, SIGEF, situação e área geodésica PostGIS.',
+    icon: 'ri-building-4-line',
+    badge: 'Imobiliário',
   },
   {
     id: 'transferencias-analitico',
@@ -305,6 +315,30 @@ const RELATORIO_CARDS: readonly RelatorioCardDef[] = [
                       placeholder="Ex.: 1.2.3.1.1.01.02"
                       formControlName="contaPcasp"
                     />
+                  </div>
+                </div>
+              }
+
+              <!-- Filtros: Imóveis Analítico -->
+              @if (selectedId() === 'imoveis-analitico') {
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Tipo de Imóvel</label>
+                    <select class="form-select form-select-sm" formControlName="tipoImovel">
+                      <option value="">Todos os tipos</option>
+                      @for (t of tiposImovel; track t.value) {
+                        <option [value]="t.value">{{ t.label }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label fs-12 fw-medium">Situação Fundiária</label>
+                    <select class="form-select form-select-sm" formControlName="situacaoFundiaria">
+                      <option value="">Todas as situações</option>
+                      @for (s of situacoesFundiarias; track s.value) {
+                        <option [value]="s.value">{{ s.label }}</option>
+                      }
+                    </select>
                   </div>
                 </div>
               }
@@ -543,6 +577,8 @@ export class RelatoriosComponent implements OnInit {
   private readonly toastService = inject(ToastService);
 
   protected readonly modalidades = MODALIDADES_BAIXA;
+  protected readonly tiposImovel = TIPOS_IMOVEL;
+  protected readonly situacoesFundiarias = SITUACOES_FUNDIARIAS;
   protected readonly selectedId = signal<RelatorioCatalogId>('patrimonio-analitico');
   protected readonly loadingCatalogs = signal(false);
   protected readonly emitting = signal(false);
@@ -594,6 +630,8 @@ export class RelatoriosComponent implements OnInit {
     bemId: [''],
     modalidade: [''],
     competencia: [''],
+    tipoImovel: [''],
+    situacaoFundiaria: [''],
     inventarioId: this.fb.control<number | null>(null),
     transferenciaId: this.fb.control<number | null>(null),
   });
@@ -661,6 +699,8 @@ export class RelatoriosComponent implements OnInit {
       bemId: '',
       modalidade: '',
       competencia: '',
+      tipoImovel: '',
+      situacaoFundiaria: '',
       inventarioId: null,
       transferenciaId: null,
     });
@@ -726,6 +766,16 @@ export class RelatoriosComponent implements OnInit {
           download,
         );
       }
+
+      case 'imoveis-analitico':
+        return this.relatorioService.emitirImoveisAnalitico(
+          {
+            tipoImovel: v.tipoImovel || null,
+            situacaoFundiaria: v.situacaoFundiaria || null,
+          },
+          formato,
+          download,
+        );
 
       case 'transferencias-analitico':
       case 'transferencias-sintetico': {

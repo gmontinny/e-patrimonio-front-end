@@ -7,6 +7,8 @@ import { formatCpf } from '../../../core/auth/auth.model';
 import { AuthService } from '../../../core/auth/auth.service';
 import { parseHttpError } from '../../../core/http/problem-detail.model';
 import { ToastService } from '../../../core/services/toast.service';
+import { AuthenticatedMediaComponent } from '../../../shared/components/authenticated-media/authenticated-media.component';
+import { ImageUploadComponent } from '../../../shared/components/image-upload/image-upload.component';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 
 function passwordMatchValidator(group: AbstractControl): ValidationErrors | null {
@@ -21,7 +23,13 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
 @Component({
   selector: 'app-my-account',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, HasPermissionDirective],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    HasPermissionDirective,
+    AuthenticatedMediaComponent,
+    ImageUploadComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="d-flex align-items-center justify-content-between page-header-breadcrumb flex-wrap gap-2 mb-3">
@@ -48,9 +56,16 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
       <div class="col-xl-4">
         <div class="card custom-card mb-0">
           <div class="card-body text-center py-4">
-            <span class="avatar avatar-xxl avatar-rounded bg-primary text-white fs-24 fw-bold mb-3">
-              {{ initials() }}
-            </span>
+            <div class="mx-auto mb-3 rounded-circle overflow-hidden border shadow-sm" style="width: 88px; height: 88px">
+              <app-authenticated-media
+                class="w-100 h-100"
+                [src]="avatarUrl()"
+                [revision]="avatarRevision()"
+                [alt]="'Foto de perfil de ' + displayName()"
+                [fallbackText]="initials()"
+                placeholderClass="bg-primary text-white fs-24"
+              />
+            </div>
             <h2 class="h5 fw-bold mb-1">{{ displayName() }}</h2>
             <p class="text-muted fs-13 mb-2">{{ currentUser()?.email || 'E-mail não carregado' }}</p>
             <div class="d-flex justify-content-center gap-2 flex-wrap mb-3">
@@ -131,6 +146,20 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
                   </div>
                 }
 
+                <div class="mb-4 pb-3 border-bottom">
+                  <app-image-upload
+                    label="Foto de Perfil (Silo S3)"
+                    [currentImageUrl]="avatarUrl()"
+                    [revision]="avatarRevision()"
+                    [hasImage]="!!currentUser()?.imagem"
+                    [rounded]="true"
+                    previewSize="76px"
+                    [fallbackText]="initials()"
+                    [uploading]="uploadingAvatar()"
+                    (fileSelected)="onAvatarSelected($event)"
+                  />
+                </div>
+
                 <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
                   <div class="row g-3">
                     <div class="col-md-12">
@@ -145,7 +174,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
                       <div class="invalid-feedback">Informe o nome completo (mínimo 5 caracteres).</div>
                     </div>
 
-                    <div class="col-md-7">
+                    <div class="col-md-12">
                       <label for="profile-email" class="form-label fw-medium">E-mail Institucional *</label>
                       <input
                         id="profile-email"
@@ -155,17 +184,6 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
                         [class.is-invalid]="profileForm.controls.email.invalid && profileForm.controls.email.touched"
                       />
                       <div class="invalid-feedback">Informe um e-mail válido.</div>
-                    </div>
-
-                    <div class="col-md-5">
-                      <label for="profile-imagem" class="form-label fw-medium">URL da Foto (opcional)</label>
-                      <input
-                        id="profile-imagem"
-                        type="text"
-                        class="form-control"
-                        placeholder="/uploads/avatar.png"
-                        formControlName="imagem"
-                      />
                     </div>
                   </div>
 
@@ -301,6 +319,7 @@ export class MyAccountComponent {
   protected readonly activeTab = signal<'profile' | 'password' | 'permissions'>('profile');
   protected readonly reloading = signal(false);
   protected readonly savingProfile = signal(false);
+  protected readonly uploadingAvatar = signal(false);
   protected readonly savingPassword = signal(false);
   protected readonly profileConflict = signal(false);
 
@@ -308,6 +327,8 @@ export class MyAccountComponent {
   protected readonly displayName = this.authService.displayName;
   protected readonly roleLabel = this.authService.roleLabel;
   protected readonly initials = this.authService.initials;
+  protected readonly avatarUrl = this.authService.avatarUrl;
+  protected readonly avatarRevision = this.authService.avatarRevision;
   protected readonly permissions = this.authService.permissions;
   protected readonly permissionsLoaded = this.authService.permissionsLoaded;
 
@@ -358,6 +379,16 @@ export class MyAccountComponent {
       .pipe(finalize(() => this.reloading.set(false)))
       .subscribe(() => {
         this.toastService.info('Dados da conta atualizados.', 'Sessão');
+      });
+  }
+
+  protected onAvatarSelected(file: File): void {
+    this.uploadingAvatar.set(true);
+    this.authService
+      .uploadMyAvatar(file)
+      .pipe(finalize(() => this.uploadingAvatar.set(false)))
+      .subscribe({
+        next: () => this.toastService.success('Foto de perfil atualizada com sucesso.'),
       });
   }
 

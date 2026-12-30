@@ -68,6 +68,13 @@ import { ParsedProblemDetail } from '../../../core/http/problem-detail.model';
             }
           </ul>
         }
+
+        @if (err.correlationId) {
+          <div class="fs-11 opacity-75">
+            Código de rastreamento (<code>X-Correlation-Id</code>):
+            <code class="user-select-all">{{ err.correlationId }}</code>
+          </div>
+        }
       </div>
     }
   `,

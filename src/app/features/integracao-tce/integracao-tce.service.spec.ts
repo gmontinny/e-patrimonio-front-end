@@ -75,4 +75,44 @@ describe('IntegracaoTceService & Helpers', () => {
     );
     expect(resolveCorrectionRoute('/api/v1/patrimonio/entes/1')).toBe('/organizacao/entes');
   });
+
+  it('deve listar remessas paginadas (PagedModel) e gerenciar mapeamentos De-Para TCE com version', () => {
+    let total = 0;
+    service.listarRemessasPaged({ enteId: 1, page: 0, size: 10 }).subscribe((res) => {
+      total = res.page.totalElements;
+    });
+    const pageReq = httpMock.expectOne('/api/v1/integracao/tce/remessas?enteId=1&page=0&size=10');
+    pageReq.flush({
+      _embedded: { remessaResponseList: [{ id: 1, tceCodigo: 'MT_APLIC', status: 'GERADA_VALIDADA' }] },
+      page: { size: 10, totalElements: 25, totalPages: 3, number: 0 },
+    });
+    expect(total).toBe(25);
+
+    service.listarMapeamentos('MT_APLIC', '2026.1').subscribe();
+    const listMapReq = httpMock.expectOne(
+      '/api/v1/integracao/tce/mapeamentos?tceCodigo=MT_APLIC&layoutVersao=2026.1',
+    );
+    listMapReq.flush({ _embedded: { mapeamentoTceResponseList: [] } });
+
+    service
+      .criarMapeamento({
+        tceCodigo: 'MT_APLIC',
+        layoutVersao: '2026.1',
+        enumInterno: 'MODALIDADE_BAIXA:DOACAO',
+        codigoTce: '02',
+        descricao: 'Doação',
+      })
+      .subscribe();
+    const createReq = httpMock.expectOne('/api/v1/integracao/tce/mapeamentos');
+    expect(createReq.request.method).toBe('POST');
+    createReq.flush({ id: 4, version: 0 });
+
+    service
+      .atualizarMapeamento(4, { codigoTce: '03', descricao: 'Doação Legal', version: 0 })
+      .subscribe();
+    const putReq = httpMock.expectOne('/api/v1/integracao/tce/mapeamentos/4');
+    expect(putReq.request.method).toBe('PUT');
+    expect(putReq.request.body.version).toBe(0);
+    putReq.flush({ id: 4, codigoTce: '03', version: 1 });
+  });
 });

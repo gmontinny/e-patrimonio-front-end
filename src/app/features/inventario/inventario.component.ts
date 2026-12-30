@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { NgbModal, NgbPagination } from '@ng-bootstrap/ng-bootstrap';
 import { finalize, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { ParsedProblemDetail, parseBlobHttpError, parseHttpError } from '../../core/http/problem-detail.model';
@@ -40,6 +40,7 @@ import { InventarioService } from './inventario.service';
   standalone: true,
   imports: [
     ReactiveFormsModule,
+    NgbPagination,
     PageHeaderComponent,
     ProblemAlertComponent,
     StatusBadgeComponent,
@@ -88,49 +89,127 @@ import { InventarioService } from './inventario.service';
       (reloadRequested)="reloadCurrent()"
     />
 
-    <!-- Seletor / Busca de Campanha -->
+    <!-- Catálogo Paginado de Campanhas de Inventário (Fase 16 Back-End) -->
     <div class="card custom-card mb-3 no-print">
-      <div class="card-body py-3">
-        <div class="row g-3 align-items-end">
-          <div class="col-md-4">
-            <label class="form-label fs-12 fw-semibold text-muted mb-1">Abrir Campanha por ID</label>
-            <div class="input-group input-group-sm">
-              <input
-                type="number"
-                min="1"
-                class="form-control"
-                placeholder="Ex.: 1"
-                [value]="searchIdInput()"
-                (input)="searchIdInput.set($any($event.target).value)"
-                (keydown.enter)="openById()"
-              />
-              <button type="button" class="btn btn-primary" (click)="openById()" [disabled]="loading()">
-                <i class="ri-search-line me-1" aria-hidden="true"></i> Carregar
-              </button>
-            </div>
+      <div class="card-header py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-semibold fs-13">
+          <i class="ri-list-ordered text-primary me-1" aria-hidden="true"></i>
+          Campanhas de Inventário ({{ totalCampanhas() }})
+        </span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <select
+            class="form-select form-select-sm"
+            style="width: auto; max-width: 220px"
+            aria-label="Filtrar campanhas por UG"
+            [value]="filterUgId() ?? ''"
+            (change)="onFilterUg($event)"
+          >
+            <option value="">Todas as UGs</option>
+            @for (ug of unidades(); track ug.id) {
+              <option [value]="ug.id">{{ ug.codigo }} — {{ ug.nome }}</option>
+            }
+          </select>
+          <input
+            type="number"
+            min="2000"
+            max="2100"
+            class="form-control form-control-sm"
+            style="width: 110px"
+            placeholder="Exercício"
+            [value]="filterExercicio() ?? ''"
+            (change)="onFilterExercicio($event)"
+          />
+          <div class="input-group input-group-sm" style="width: 155px">
+            <input
+              type="number"
+              min="1"
+              class="form-control"
+              placeholder="ID direto..."
+              [value]="searchIdInput()"
+              (input)="searchIdInput.set($any($event.target).value)"
+              (keydown.enter)="openById()"
+            />
+            <button type="button" class="btn btn-primary" (click)="openById()" [disabled]="loading()" title="Carregar por ID">
+              <i class="ri-search-line" aria-hidden="true"></i>
+            </button>
           </div>
-
-          @if (recentIds().length > 0) {
-            <div class="col-md-8">
-              <label class="form-label fs-12 fw-semibold text-muted mb-1 d-block">Campanhas Recentes</label>
-              <div class="d-flex flex-wrap gap-2">
-                @for (id of recentIds(); track id) {
-                  <button
-                    type="button"
-                    class="btn btn-sm"
-                    [class.btn-primary]="inventario()?.id === id"
-                    [class.btn-light]="inventario()?.id !== id"
-                    [class.border]="inventario()?.id !== id"
-                    (click)="loadInventario(id)"
-                  >
-                    Inventário #{{ id }}
-                  </button>
-                }
-              </div>
-            </div>
-          }
+          <button
+            type="button"
+            class="btn btn-light border btn-sm"
+            (click)="loadCampanhas()"
+            [disabled]="loadingCampanhas()"
+            title="Atualizar campanhas"
+          >
+            <i class="ri-refresh-line" aria-hidden="true"></i>
+          </button>
         </div>
       </div>
+
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 fs-13">
+          <thead class="table-light">
+            <tr>
+              <th>ID</th>
+              <th>Exercício</th>
+              <th>Portaria</th>
+              <th>Unidade Gestora</th>
+              <th>Início</th>
+              <th class="text-center">Situação</th>
+              <th class="text-end">Ação</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of campanhas(); track c.id) {
+              <tr
+                style="cursor: pointer"
+                [class.table-primary]="inventario()?.id === c.id"
+                (click)="loadInventario(c.id)"
+              >
+                <td class="fw-semibold">#{{ c.id }}</td>
+                <td>{{ c.exercicio }}</td>
+                <td>{{ c.numeroPortaria }}</td>
+                <td>UG #{{ c.unidadeGestoraId }}</td>
+                <td>{{ c.dataInicio || '—' }}</td>
+                <td class="text-center">
+                  <app-status-badge [status]="c.situacao" />
+                </td>
+                <td class="text-end">
+                  <button
+                    type="button"
+                    class="btn btn-sm py-0 px-2"
+                    [class.btn-primary]="inventario()?.id === c.id"
+                    [class.btn-outline-primary]="inventario()?.id !== c.id"
+                    (click)="$event.stopPropagation(); loadInventario(c.id)"
+                  >
+                    {{ inventario()?.id === c.id ? 'Selecionado' : 'Abrir' }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="text-center py-3 text-muted fs-12">
+                  Nenhuma campanha de inventário encontrada para os filtros aplicados.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (totalCampanhas() > campanhasPageSize) {
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center py-2">
+          <small class="text-muted">Total: {{ totalCampanhas() }} campanha(s)</small>
+          <ngb-pagination
+            class="mb-0"
+            size="sm"
+            [collectionSize]="totalCampanhas()"
+            [page]="campanhasPage()"
+            [pageSize]="campanhasPageSize"
+            [maxSize]="5"
+            (pageChange)="onCampanhasPageChange($event)"
+          />
+        </div>
+      }
     </div>
 
     @if (!inventario()) {
@@ -468,6 +547,13 @@ export class InventarioComponent implements OnInit {
   protected readonly bens = signal<readonly BemItem[]>([]);
   protected readonly entes = signal<readonly EnteItem[]>([]);
   protected readonly unidades = signal<readonly UnidadeGestoraItem[]>([]);
+  protected readonly campanhas = signal<readonly InventarioItem[]>([]);
+  protected readonly totalCampanhas = signal(0);
+  protected readonly campanhasPage = signal(1);
+  protected readonly campanhasPageSize = 5;
+  protected readonly filterUgId = signal<number | null>(null);
+  protected readonly filterExercicio = signal<number | null>(null);
+  protected readonly loadingCampanhas = signal(false);
   protected readonly recentIds = signal<readonly number[]>([]);
 
   protected readonly searchIdInput = signal('');
@@ -538,6 +624,52 @@ export class InventarioComponent implements OnInit {
     if (firstRecent) {
       this.loadInventario(firstRecent);
     }
+    this.loadCampanhas();
+  }
+
+  protected loadCampanhas(): void {
+    this.loadingCampanhas.set(true);
+    this.inventarioService
+      .listarPaged({
+        unidadeGestoraId: this.filterUgId(),
+        exercicio: this.filterExercicio(),
+        page: Math.max(0, this.campanhasPage() - 1),
+        size: this.campanhasPageSize,
+      })
+      .pipe(finalize(() => this.loadingCampanhas.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.campanhas.set(res.items);
+          this.totalCampanhas.set(res.page.totalElements);
+          if (!this.inventario() && res.items.length > 0) {
+            this.loadInventario(res.items[0].id);
+          }
+        },
+        error: () => {
+          this.campanhas.set([]);
+          this.totalCampanhas.set(0);
+        },
+      });
+  }
+
+  protected onFilterUg(event: Event): void {
+    const val = (event.target as HTMLSelectElement).value;
+    this.filterUgId.set(val ? Number(val) : null);
+    this.campanhasPage.set(1);
+    this.loadCampanhas();
+  }
+
+  protected onFilterExercicio(event: Event): void {
+    const val = (event.target as HTMLInputElement).value;
+    const parsed = Number.parseInt(val, 10);
+    this.filterExercicio.set(Number.isFinite(parsed) ? parsed : null);
+    this.campanhasPage.set(1);
+    this.loadCampanhas();
+  }
+
+  protected onCampanhasPageChange(nextPage: number): void {
+    this.campanhasPage.set(nextPage);
+    this.loadCampanhas();
   }
 
   protected openById(): void {

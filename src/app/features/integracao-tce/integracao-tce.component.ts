@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { NgbModal, NgbPagination } from '@ng-bootstrap/ng-bootstrap';
 import { finalize, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { ParsedProblemDetail, parseHttpError } from '../../core/http/problem-detail.model';
@@ -27,6 +27,7 @@ import { OrganizacaoService } from '../organizacao/organizacao.service';
 import {
   CriticaTceItem,
   LayoutTceItem,
+  MapeamentoTceItem,
   RemessaTceItem,
   TIPOS_CARGA_TCE,
   TipoCargaTce,
@@ -40,6 +41,7 @@ import { IntegracaoTceService } from './integracao-tce.service';
   imports: [
     ReactiveFormsModule,
     RouterLink,
+    NgbPagination,
     PageHeaderComponent,
     ProblemAlertComponent,
     StatusBadgeComponent,
@@ -63,6 +65,33 @@ import { IntegracaoTceService } from './integracao-tce.service';
       (reloadRequested)="loadInitial()"
     />
 
+    <!-- Navegação entre Remessas e Tabela De-Para TCE (Fase 16) -->
+    <ul class="nav nav-pills mb-3 gap-2">
+      <li class="nav-item">
+        <button
+          type="button"
+          class="nav-link py-2 px-3 fs-13"
+          [class.active]="activeSection() === 'remessas'"
+          (click)="activeSection.set('remessas')"
+        >
+          <i class="ri-send-plane-2-line me-1" aria-hidden="true"></i>
+          Geração &amp; Histórico de Remessas ({{ totalRemessas() }})
+        </button>
+      </li>
+      <li class="nav-item">
+        <button
+          type="button"
+          class="nav-link py-2 px-3 fs-13"
+          [class.active]="activeSection() === 'mapeamentos'"
+          (click)="openMapeamentosSection()"
+        >
+          <i class="ri-git-branch-line me-1" aria-hidden="true"></i>
+          Tabela De-Para TCE ({{ mapeamentos().length }})
+        </button>
+      </li>
+    </ul>
+
+    @if (activeSection() === 'remessas') {
     <!-- Parâmetros da Remessa -->
     <div class="card custom-card mb-3">
       <div class="card-header d-flex justify-content-between align-items-center py-2">
@@ -241,18 +270,29 @@ import { IntegracaoTceService } from './integracao-tce.service';
       </div>
     }
 
-    <!-- Consulta & Histórico de Remessas Geradas -->
+    <!-- Consulta & Histórico Paginado de Remessas Geradas (Servidor) -->
     <div class="row g-3">
       <div class="col-xl-4">
         <div class="card custom-card h-100 mb-0">
-          <div class="card-header py-2 fw-semibold fs-14">Consultar / Histórico de Remessas</div>
+          <div class="card-header py-2 d-flex justify-content-between align-items-center gap-2">
+            <span class="fw-semibold fs-14">Histórico de Remessas ({{ totalRemessas() }})</span>
+            <button
+              type="button"
+              class="btn btn-light border btn-sm py-0 px-2"
+              (click)="loadRemessasPaged()"
+              [disabled]="loadingRemessas()"
+              title="Atualizar histórico"
+            >
+              <i class="ri-refresh-line" aria-hidden="true"></i>
+            </button>
+          </div>
           <div class="card-body">
             <div class="input-group input-group-sm mb-3">
               <input
                 type="number"
                 min="1"
                 class="form-control"
-                placeholder="ID da remessa..."
+                placeholder="Buscar ID da remessa..."
                 [value]="searchRemessaId()"
                 (input)="searchRemessaId.set($any($event.target).value)"
                 (keydown.enter)="openRemessaById()"
@@ -263,22 +303,48 @@ import { IntegracaoTceService } from './integracao-tce.service';
             </div>
 
             <div class="list-group list-group-flush">
-              @for (id of recentRemessaIds(); track id) {
+              @for (remItem of remessasPageItems(); track remItem.id) {
                 <button
                   type="button"
                   class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-2"
-                  [class.active]="selectedRemessa()?.id === id"
-                  (click)="loadRemessa(id)"
+                  [class.active]="selectedRemessa()?.id === remItem.id"
+                  (click)="selectedRemessa.set(remItem)"
                 >
-                  <span><i class="ri-file-zip-line me-2" aria-hidden="true"></i> Remessa #{{ id }}</span>
-                  <i class="ri-arrow-right-s-line" aria-hidden="true"></i>
+                  <div class="text-start overflow-hidden">
+                    <div class="fw-semibold fs-13 text-truncate">
+                      <i class="ri-file-zip-line me-1" aria-hidden="true"></i>
+                      #{{ remItem.id }} • {{ remItem.tceCodigo }} ({{ remItem.competencia }})
+                    </div>
+                    <div
+                      class="fs-11 text-truncate"
+                      [class.opacity-75]="selectedRemessa()?.id === remItem.id"
+                      [class.text-muted]="selectedRemessa()?.id !== remItem.id"
+                    >
+                      {{ remItem.tipoCarga }} • {{ remItem.status }}
+                    </div>
+                  </div>
+                  <i class="ri-arrow-right-s-line flex-shrink-0" aria-hidden="true"></i>
                 </button>
               } @empty {
                 <div class="text-muted fs-12 text-center py-3">
-                  Nenhuma remessa carregada nesta sessão.
+                  Nenhuma remessa registrada no servidor para os filtros atuais.
                 </div>
               }
             </div>
+
+            @if (totalRemessas() > remessasPageSize) {
+              <div class="mt-3 d-flex justify-content-center">
+                <ngb-pagination
+                  class="mb-0"
+                  size="sm"
+                  [collectionSize]="totalRemessas()"
+                  [page]="remessasPage()"
+                  [pageSize]="remessasPageSize"
+                  [maxSize]="4"
+                  (pageChange)="onRemessasPageChange($event)"
+                />
+              </div>
+            }
           </div>
         </div>
       </div>
@@ -374,6 +440,194 @@ import { IntegracaoTceService } from './integracao-tce.service';
         </div>
       </div>
     </div>
+    } @else {
+      <!-- Aba 2: Tabela De-Para TCE (Mapeamentos Dinâmicos — Fase 16) -->
+      <div class="card custom-card mb-0">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+          <span class="fw-semibold fs-14">
+            <i class="ri-git-branch-line text-primary me-1" aria-hidden="true"></i>
+            Manutenção de De-Para (Enums Internos → Códigos do TCE)
+          </span>
+          <div class="d-flex flex-wrap gap-2">
+            <select
+              class="form-select form-select-sm"
+              style="width: auto"
+              [value]="filterMapLayoutKey()"
+              (change)="onFilterMapLayout($event)"
+            >
+              <option value="">Todos os Layouts</option>
+              @for (layout of layouts(); track layout.tceCodigo + ':' + layout.layoutVersao) {
+                <option [value]="layout.tceCodigo + '::' + layout.layoutVersao">
+                  {{ layout.tceCodigo }} (v{{ layout.layoutVersao }})
+                </option>
+              }
+            </select>
+            <button
+              *appHasPermission="'integracao_tce:CREATE'"
+              type="button"
+              class="btn btn-primary btn-sm"
+              (click)="openMapeamentoModal()"
+            >
+              <i class="ri-add-line me-1" aria-hidden="true"></i> Novo Mapeamento
+            </button>
+            <button
+              type="button"
+              class="btn btn-light border btn-sm"
+              (click)="loadMapeamentos()"
+              [disabled]="loadingMapeamentos()"
+            >
+              <i class="ri-refresh-line" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>TCE / Versão</th>
+                <th>Enum Interno</th>
+                <th>Código TCE</th>
+                <th>Descrição</th>
+                <th class="text-center">Versão</th>
+                <th class="text-end">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (loadingMapeamentos()) {
+                <tr>
+                  <td colspan="6" class="text-center py-4 text-muted">
+                    Carregando mapeamentos De-Para...
+                  </td>
+                </tr>
+              } @else {
+                @for (m of mapeamentos(); track m.id) {
+                  <tr>
+                    <td class="text-nowrap">
+                      <span class="badge bg-primary-transparent text-primary">
+                        {{ m.tceCodigo }} v{{ m.layoutVersao }}
+                      </span>
+                    </td>
+                    <td class="font-monospace fw-medium fs-12">{{ m.enumInterno }}</td>
+                    <td class="font-monospace fw-bold text-success">{{ m.codigoTce }}</td>
+                    <td class="fs-12">{{ m.descricao || '—' }}</td>
+                    <td class="text-center fs-12 text-muted">v{{ m.version }}</td>
+                    <td class="text-end">
+                      <button
+                        *appHasPermission="'integracao_tce:UPDATE'"
+                        type="button"
+                        class="btn btn-sm btn-outline-primary py-0 px-2"
+                        (click)="openMapeamentoModal(m)"
+                      >
+                        <i class="ri-edit-line me-1" aria-hidden="true"></i> Editar
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">
+                      Nenhum mapeamento De-Para encontrado para o layout selecionado.
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+
+    <!-- Modal Criar / Editar Mapeamento De-Para TCE -->
+    <ng-template #mapeamentoModal let-modal>
+      <div class="modal-header bg-primary text-white py-2 px-3">
+        <h5 class="modal-title fs-15 fw-semibold mb-0">
+          {{ editingMapeamento() ? 'Editar Mapeamento De-Para #' + editingMapeamento()!.id : 'Novo Mapeamento De-Para TCE' }}
+        </h5>
+        <button type="button" class="btn-close btn-close-white" aria-label="Fechar" (click)="modal.dismiss()"></button>
+      </div>
+
+      <form [formGroup]="mapeamentoForm" (ngSubmit)="saveMapeamento(modal)" novalidate>
+        <div class="modal-body">
+          <div class="row g-3">
+            @if (!editingMapeamento()) {
+              <div class="col-md-6">
+                <label class="form-label fs-13 fw-medium">Código TCE *</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  placeholder="Ex.: MT_APLIC"
+                  formControlName="tceCodigo"
+                  [class.is-invalid]="
+                    mapeamentoForm.controls.tceCodigo.invalid &&
+                    mapeamentoForm.controls.tceCodigo.touched
+                  "
+                />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fs-13 fw-medium">Versão do Layout *</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  placeholder="Ex.: 2026.1"
+                  formControlName="layoutVersao"
+                  [class.is-invalid]="
+                    mapeamentoForm.controls.layoutVersao.invalid &&
+                    mapeamentoForm.controls.layoutVersao.touched
+                  "
+                />
+              </div>
+              <div class="col-12">
+                <label class="form-label fs-13 fw-medium">Enum Interno do e-Patrimônio *</label>
+                <input
+                  type="text"
+                  class="form-control font-monospace"
+                  placeholder="Ex.: MODALIDADE_BAIXA:DOACAO"
+                  formControlName="enumInterno"
+                  [class.is-invalid]="
+                    mapeamentoForm.controls.enumInterno.invalid &&
+                    mapeamentoForm.controls.enumInterno.touched
+                  "
+                />
+              </div>
+            }
+
+            <div class="col-md-6">
+              <label class="form-label fs-13 fw-medium">Código no TCE *</label>
+              <input
+                type="text"
+                class="form-control font-monospace"
+                placeholder="Ex.: 02"
+                formControlName="codigoTce"
+                [class.is-invalid]="
+                  mapeamentoForm.controls.codigoTce.invalid &&
+                  mapeamentoForm.controls.codigoTce.touched
+                "
+              />
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fs-13 fw-medium">Descrição</label>
+              <input
+                type="text"
+                class="form-control"
+                placeholder="Descrição amigável do código"
+                formControlName="descricao"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer py-2 px-3">
+          <button type="button" class="btn btn-light border btn-sm" (click)="modal.dismiss()">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="savingMapeamento()">
+            @if (savingMapeamento()) {
+              <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+            }
+            Salvar Mapeamento
+          </button>
+        </div>
+      </form>
+    </ng-template>
 
     <!-- Modal Registrar Protocolo -->
     <ng-template #protocoloModal let-modal>
@@ -416,16 +670,29 @@ export class IntegracaoTceComponent implements OnInit {
   private readonly toastService = inject(ToastService);
 
   private readonly protocoloModal = viewChild<TemplateRef<unknown>>('protocoloModal');
+  private readonly mapeamentoModal = viewChild<TemplateRef<unknown>>('mapeamentoModal');
 
   protected readonly tiposCarga = TIPOS_CARGA_TCE;
+  protected readonly activeSection = signal<'remessas' | 'mapeamentos'>('remessas');
   protected readonly layouts = signal<readonly LayoutTceItem[]>([]);
   protected readonly entes = signal<readonly EnteItem[]>([]);
   protected readonly unidades = signal<readonly UnidadeGestoraItem[]>([]);
   protected readonly criticas = signal<readonly CriticaTceItem[]>([]);
   protected readonly preValidationExecuted = signal(false);
   protected readonly selectedRemessa = signal<RemessaTceItem | null>(null);
+  protected readonly remessasPageItems = signal<readonly RemessaTceItem[]>([]);
+  protected readonly totalRemessas = signal(0);
+  protected readonly remessasPage = signal(1);
+  protected readonly remessasPageSize = 8;
+  protected readonly loadingRemessas = signal(false);
   protected readonly recentRemessaIds = signal<readonly number[]>([]);
   protected readonly searchRemessaId = signal('');
+
+  protected readonly mapeamentos = signal<readonly MapeamentoTceItem[]>([]);
+  protected readonly filterMapLayoutKey = signal('');
+  protected readonly loadingMapeamentos = signal(false);
+  protected readonly savingMapeamento = signal(false);
+  protected readonly editingMapeamento = signal<MapeamentoTceItem | null>(null);
 
   protected readonly loading = signal(false);
   protected readonly validating = signal(false);
@@ -453,9 +720,19 @@ export class IntegracaoTceComponent implements OnInit {
     protocolo: ['', [Validators.required]],
   });
 
+  protected readonly mapeamentoForm = this.fb.group({
+    tceCodigo: ['', [Validators.required]],
+    layoutVersao: ['', [Validators.required]],
+    enumInterno: ['', [Validators.required]],
+    codigoTce: ['', [Validators.required]],
+    descricao: [''],
+  });
+
   ngOnInit(): void {
     this.recentRemessaIds.set(this.tceService.getRecentRemessaIds());
     this.loadInitial();
+    this.loadRemessasPaged();
+    this.loadMapeamentos();
   }
 
   protected loadInitial(): void {
@@ -538,6 +815,7 @@ export class IntegracaoTceComponent implements OnInit {
         next: (remessa) => {
           this.selectedRemessa.set(remessa);
           this.recentRemessaIds.set(this.tceService.getRecentRemessaIds());
+          this.loadRemessasPaged();
           this.toastService.success(`Remessa #${remessa.id} gerada e validada com sucesso.`);
         },
         error: (err: unknown) => {
@@ -649,6 +927,139 @@ export class IntegracaoTceComponent implements OnInit {
     navigator.clipboard?.writeText(hash).then(() => {
       this.toastService.info('Hash SHA-256 copiado para a área de transferência.');
     }).catch(() => {});
+  }
+
+  protected openMapeamentosSection(): void {
+    this.activeSection.set('mapeamentos');
+    this.loadMapeamentos();
+  }
+
+  protected loadRemessasPaged(): void {
+    this.loadingRemessas.set(true);
+    this.tceService
+      .listarRemessasPaged({
+        enteId: this.form.controls.enteId.value,
+        page: Math.max(0, this.remessasPage() - 1),
+        size: this.remessasPageSize,
+      })
+      .pipe(finalize(() => this.loadingRemessas.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.remessasPageItems.set(res.items);
+          this.totalRemessas.set(res.page.totalElements);
+          if (!this.selectedRemessa() && res.items.length > 0) {
+            this.selectedRemessa.set(res.items[0]);
+          }
+        },
+        error: () => {
+          this.remessasPageItems.set([]);
+          this.totalRemessas.set(0);
+        },
+      });
+  }
+
+  protected onRemessasPageChange(nextPage: number): void {
+    this.remessasPage.set(nextPage);
+    this.loadRemessasPaged();
+  }
+
+  protected loadMapeamentos(): void {
+    this.loadingMapeamentos.set(true);
+    const key = this.filterMapLayoutKey();
+    const [tceCodigo, layoutVersao] = key ? key.split('::') : [null, null];
+    this.tceService
+      .listarMapeamentos(tceCodigo, layoutVersao)
+      .pipe(finalize(() => this.loadingMapeamentos.set(false)))
+      .subscribe({
+        next: (list) => this.mapeamentos.set(list),
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            this.problem.set(parseHttpError(err));
+          }
+        },
+      });
+  }
+
+  protected onFilterMapLayout(event: Event): void {
+    this.filterMapLayoutKey.set((event.target as HTMLSelectElement).value);
+    this.loadMapeamentos();
+  }
+
+  protected openMapeamentoModal(item?: MapeamentoTceItem): void {
+    this.editingMapeamento.set(item ?? null);
+    if (item) {
+      this.mapeamentoForm.controls.tceCodigo.clearValidators();
+      this.mapeamentoForm.controls.layoutVersao.clearValidators();
+      this.mapeamentoForm.controls.enumInterno.clearValidators();
+      this.mapeamentoForm.reset({
+        tceCodigo: item.tceCodigo,
+        layoutVersao: item.layoutVersao,
+        enumInterno: item.enumInterno,
+        codigoTce: item.codigoTce,
+        descricao: item.descricao ?? '',
+      });
+    } else {
+      const defaultLayout = this.layouts()[0];
+      this.mapeamentoForm.controls.tceCodigo.setValidators([Validators.required]);
+      this.mapeamentoForm.controls.layoutVersao.setValidators([Validators.required]);
+      this.mapeamentoForm.controls.enumInterno.setValidators([Validators.required]);
+      this.mapeamentoForm.reset({
+        tceCodigo: defaultLayout?.tceCodigo ?? 'MT_APLIC',
+        layoutVersao: defaultLayout?.layoutVersao ?? '2026.1',
+        enumInterno: '',
+        codigoTce: '',
+        descricao: '',
+      });
+    }
+    this.mapeamentoForm.controls.tceCodigo.updateValueAndValidity();
+    this.mapeamentoForm.controls.layoutVersao.updateValueAndValidity();
+    this.mapeamentoForm.controls.enumInterno.updateValueAndValidity();
+
+    const tpl = this.mapeamentoModal();
+    if (tpl) {
+      this.modalService.open(tpl, { centered: true });
+    }
+  }
+
+  protected saveMapeamento(modal: { close: () => void }): void {
+    if (this.mapeamentoForm.invalid) {
+      this.mapeamentoForm.markAllAsTouched();
+      return;
+    }
+
+    this.savingMapeamento.set(true);
+    this.problem.set(null);
+    const v = this.mapeamentoForm.getRawValue();
+    const editing = this.editingMapeamento();
+
+    const obs$ = editing
+      ? this.tceService.atualizarMapeamento(editing.id, {
+          codigoTce: v.codigoTce.trim(),
+          descricao: v.descricao.trim() || null,
+          version: editing.version,
+        })
+      : this.tceService.criarMapeamento({
+          tceCodigo: v.tceCodigo.trim(),
+          layoutVersao: v.layoutVersao.trim(),
+          enumInterno: v.enumInterno.trim(),
+          codigoTce: v.codigoTce.trim(),
+          descricao: v.descricao.trim() || null,
+        });
+
+    obs$.pipe(finalize(() => this.savingMapeamento.set(false))).subscribe({
+      next: () => {
+        this.toastService.success(
+          editing ? 'Mapeamento De-Para atualizado.' : 'Mapeamento De-Para criado.',
+        );
+        modal.close();
+        this.loadMapeamentos();
+      },
+      error: (err: unknown) => {
+        if (err instanceof HttpErrorResponse) {
+          this.problem.set(parseHttpError(err));
+        }
+      },
+    });
   }
 
   protected resolveLink(link: string | null | undefined): string | null {

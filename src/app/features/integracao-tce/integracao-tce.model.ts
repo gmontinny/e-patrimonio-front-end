@@ -61,6 +61,32 @@ export interface ProtocoloTceRequest {
   readonly version: number;
 }
 
+export interface MapeamentoTceData {
+  readonly id: number;
+  readonly tceCodigo: string;
+  readonly layoutVersao: string;
+  readonly enumInterno: string;
+  readonly codigoTce: string;
+  readonly descricao?: string | null;
+  readonly version: number;
+}
+
+export type MapeamentoTceItem = HalResource<MapeamentoTceData>;
+
+export interface CriarMapeamentoTceRequest {
+  readonly tceCodigo: string;
+  readonly layoutVersao: string;
+  readonly enumInterno: string;
+  readonly codigoTce: string;
+  readonly descricao?: string | null;
+}
+
+export interface AtualizarMapeamentoTceRequest {
+  readonly codigoTce: string;
+  readonly descricao?: string | null;
+  readonly version: number;
+}
+
 /**
  * Converte um `linkCorrecao` HATEOAS devolvido pelo Back-End
  * (ex.: `/api/v1/patrimonio/bens/MT-2026-01`, `/api/v1/catalogo/locais/5`, `/api/v1/patrimonio/entes/1`)

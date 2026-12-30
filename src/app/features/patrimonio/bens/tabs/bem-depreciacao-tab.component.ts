@@ -24,9 +24,12 @@ import { BrlCurrencyPipe } from '../../../../shared/pipes/brl-currency.pipe';
 import { YearMonthPipe } from '../../../../shared/pipes/year-month.pipe';
 import { valorResidualValidator, yearMonthValidator } from '../../../../shared/validators/br.validators';
 import {
+  AjusteValorContabilItem,
   BemItem,
   LancamentoDepreciacaoItem,
   ParametroDepreciacaoItem,
+  TIPOS_AJUSTE_VALOR,
+  TipoAjusteValor,
 } from '../../patrimonio.model';
 import { PatrimonioService } from '../../patrimonio.service';
 
@@ -210,7 +213,7 @@ import { PatrimonioService } from '../../patrimonio.service';
     }
 
     <!-- Tabela de Lançamentos Apurados -->
-    <div class="card border mb-0">
+    <div class="card border mb-3">
       <div class="card-header bg-light py-2 fw-semibold fs-13">
         Histórico de Lançamentos Apurados ({{ historico().length }})
       </div>
@@ -243,6 +246,182 @@ import { PatrimonioService } from '../../patrimonio.service';
         </table>
       </div>
     </div>
+
+    <!-- Reavaliação & Impairment (NBC TSP 07 — Fase 15) -->
+    <div class="card border mb-0">
+      <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="fw-semibold fs-13">
+          <i class="ri-scales-3-line text-primary me-1" aria-hidden="true"></i>
+          Reavaliação &amp; Impairment (NBC TSP 07) — Histórico ({{ ajustes().length }})
+        </span>
+        @if (!bem().statusBaixa) {
+          <button
+            *appHasPermission="'patrimonio:UPDATE'"
+            type="button"
+            class="btn btn-outline-primary btn-sm py-0 px-2"
+            (click)="showAjusteForm.set(!showAjusteForm())"
+          >
+            <i class="ri-add-line me-1" aria-hidden="true"></i>
+            {{ showAjusteForm() ? 'Ocultar Formulário' : 'Registrar Ajuste Contábil' }}
+          </button>
+        }
+      </div>
+
+      @if (showAjusteForm() && !bem().statusBaixa) {
+        <form [formGroup]="ajusteForm" (ngSubmit)="registrarAjuste()" novalidate class="border-bottom bg-light-subtle p-3">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label fs-12 fw-medium">Tipo de Ajuste *</label>
+              <select class="form-select form-select-sm" formControlName="tipo">
+                @for (t of tiposAjuste; track t.value) {
+                  <option [value]="t.value">{{ t.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fs-12 fw-medium">Data do Evento *</label>
+              <input type="date" class="form-control form-control-sm" formControlName="dataEvento" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fs-12 fw-medium">Novo Valor Contábil (R$) *</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                class="form-control form-control-sm"
+                formControlName="valorNovo"
+                [class.is-invalid]="ajusteForm.controls.valorNovo.invalid && ajusteForm.controls.valorNovo.touched"
+              />
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label fs-12 fw-medium">Nova Vida Útil (meses — opcional)</label>
+              <input
+                type="number"
+                min="1"
+                class="form-control form-control-sm"
+                placeholder="Recálculo prospectivo"
+                formControlName="novaVidaUtilMeses"
+              />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fs-12 fw-medium">Novo Valor Residual (R$ — opcional)</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                class="form-control form-control-sm"
+                formControlName="novoValorResidual"
+              />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fs-12 fw-medium">Processo Administrativo *</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="Ex.: PROC-2026/00412"
+                formControlName="processoAdministrativo"
+                [class.is-invalid]="
+                  ajusteForm.controls.processoAdministrativo.invalid &&
+                  ajusteForm.controls.processoAdministrativo.touched
+                "
+              />
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fs-12 fw-medium">Responsável Técnico (CREA / CRC / Comissão) *</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="Nome e registro profissional"
+                formControlName="responsavelTecnico"
+                [class.is-invalid]="
+                  ajusteForm.controls.responsavelTecnico.invalid &&
+                  ajusteForm.controls.responsavelTecnico.touched
+                "
+              />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fs-12 fw-medium">Laudo Técnico de Avaliação *</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="Nº do laudo e fundamentação técnica"
+                formControlName="laudoAvaliacao"
+                [class.is-invalid]="
+                  ajusteForm.controls.laudoAvaliacao.invalid &&
+                  ajusteForm.controls.laudoAvaliacao.touched
+                "
+              />
+            </div>
+          </div>
+
+          <div class="mt-3 d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-light border btn-sm" (click)="showAjusteForm.set(false)">
+              Cancelar
+            </button>
+            <button type="submit" class="btn btn-primary btn-sm" [disabled]="savingAjuste()">
+              @if (savingAjuste()) {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+              }
+              <i class="ri-check-line me-1" aria-hidden="true"></i> Registrar Ajuste &amp; Recalcular
+            </button>
+          </div>
+        </form>
+      }
+
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Data</th>
+              <th>Tipo</th>
+              <th class="text-end">Valor Anterior</th>
+              <th class="text-end">Novo Valor</th>
+              <th class="text-end">Diferença</th>
+              <th>Processo / Laudo</th>
+              <th>Resp. Técnico</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (aj of ajustes(); track aj.id) {
+              <tr>
+                <td class="text-nowrap">{{ aj.dataEvento }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.bg-success]="aj.tipo === 'REAVALIACAO' || aj.tipo === 'REVERSAO_IMPAIRMENT'"
+                    [class.bg-danger]="aj.tipo === 'IMPAIRMENT'"
+                  >
+                    {{ tipoAjusteLabel(aj.tipo) }}
+                  </span>
+                </td>
+                <td class="text-end">{{ aj.valorContabilAnterior | brlCurrency }}</td>
+                <td class="text-end fw-semibold">{{ aj.valorNovo | brlCurrency }}</td>
+                <td
+                  class="text-end fw-semibold"
+                  [class.text-success]="aj.diferenca >= 0"
+                  [class.text-danger]="aj.diferenca < 0"
+                >
+                  {{ aj.diferenca >= 0 ? '+' : '' }}{{ aj.diferenca | brlCurrency }}
+                </td>
+                <td class="fs-12">
+                  <div class="fw-medium">{{ aj.processoAdministrativo }}</div>
+                  <div class="text-muted">{{ aj.laudoAvaliacao }}</div>
+                </td>
+                <td class="fs-12">{{ aj.responsavelTecnico }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="text-center py-4 text-muted">
+                  Nenhuma reavaliação ou teste de impairment registrado para este bem.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
   `,
 })
 export class BemDepreciacaoTabComponent implements OnInit {
@@ -256,10 +435,14 @@ export class BemDepreciacaoTabComponent implements OnInit {
 
   readonly bem = input.required<BemItem>();
 
+  protected readonly tiposAjuste = TIPOS_AJUSTE_VALOR;
   protected readonly parametros = signal<ParametroDepreciacaoItem | null>(null);
   protected readonly historico = signal<readonly LancamentoDepreciacaoItem[]>([]);
   protected readonly simulacao = signal<readonly LancamentoDepreciacaoItem[]>([]);
+  protected readonly ajustes = signal<readonly AjusteValorContabilItem[]>([]);
+  protected readonly showAjusteForm = signal(false);
   protected readonly savingParams = signal(false);
+  protected readonly savingAjuste = signal(false);
   protected readonly apurando = signal(false);
   protected readonly problem = signal<ParsedProblemDetail | null>(null);
 
@@ -293,6 +476,17 @@ export class BemDepreciacaoTabComponent implements OnInit {
     ],
   });
 
+  protected readonly ajusteForm = this.fb.group({
+    tipo: this.fb.control<TipoAjusteValor>('REAVALIACAO', [Validators.required]),
+    dataEvento: [new Date().toISOString().slice(0, 10), [Validators.required]],
+    valorNovo: [0, [Validators.required, Validators.min(0)]],
+    novaVidaUtilMeses: this.fb.control<number | null>(null),
+    novoValorResidual: this.fb.control<number | null>(null),
+    processoAdministrativo: ['', [Validators.required]],
+    laudoAvaliacao: ['', [Validators.required]],
+    responsavelTecnico: ['', [Validators.required]],
+  });
+
   constructor() {
     effect(() => {
       const host = this.chartHost()?.nativeElement;
@@ -321,10 +515,12 @@ export class BemDepreciacaoTabComponent implements OnInit {
       parametros: this.patrimonioService.getParametrosDepreciacao(bemId).pipe(catchError(() => of(null))),
       historico: this.patrimonioService.listHistoricoDepreciacao(bemId).pipe(catchError(() => of([] as readonly LancamentoDepreciacaoItem[]))),
       simulacao: this.patrimonioService.listSimulacaoDepreciacao(bemId).pipe(catchError(() => of([] as readonly LancamentoDepreciacaoItem[]))),
-    }).subscribe(({ parametros, historico, simulacao }) => {
+      ajustes: this.patrimonioService.listAjustesValor(bemId).pipe(catchError(() => of([] as readonly AjusteValorContabilItem[]))),
+    }).subscribe(({ parametros, historico, simulacao, ajustes }) => {
       this.parametros.set(parametros);
       this.historico.set(historico);
       this.simulacao.set(simulacao);
+      this.ajustes.set(ajustes);
 
       if (parametros) {
         this.paramForm.patchValue({
@@ -388,6 +584,61 @@ export class BemDepreciacaoTabComponent implements OnInit {
           }
         },
       });
+  }
+
+  protected registrarAjuste(): void {
+    if (this.ajusteForm.invalid || this.bem().statusBaixa) {
+      this.ajusteForm.markAllAsTouched();
+      return;
+    }
+
+    this.savingAjuste.set(true);
+    this.problem.set(null);
+    const val = this.ajusteForm.getRawValue();
+
+    this.patrimonioService
+      .registrarAjusteValor(this.bem().id, {
+        tipo: val.tipo,
+        dataEvento: val.dataEvento,
+        valorNovo: Number(val.valorNovo),
+        novaVidaUtilMeses: val.novaVidaUtilMeses ? Number(val.novaVidaUtilMeses) : null,
+        novoValorResidual:
+          val.novoValorResidual !== null && val.novoValorResidual !== undefined
+            ? Number(val.novoValorResidual)
+            : null,
+        processoAdministrativo: val.processoAdministrativo.trim(),
+        laudoAvaliacao: val.laudoAvaliacao.trim(),
+        responsavelTecnico: val.responsavelTecnico.trim(),
+      })
+      .pipe(finalize(() => this.savingAjuste.set(false)))
+      .subscribe({
+        next: () => {
+          this.toastService.success(
+            'Ajuste contábil registrado e depreciação prospectiva recalculada.',
+          );
+          this.showAjusteForm.set(false);
+          this.ajusteForm.reset({
+            tipo: 'REAVALIACAO',
+            dataEvento: new Date().toISOString().slice(0, 10),
+            valorNovo: 0,
+            novaVidaUtilMeses: null,
+            novoValorResidual: null,
+            processoAdministrativo: '',
+            laudoAvaliacao: '',
+            responsavelTecnico: '',
+          });
+          this.loadAll();
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            this.problem.set(parseHttpError(err));
+          }
+        },
+      });
+  }
+
+  protected tipoAjusteLabel(tipo: string): string {
+    return TIPOS_AJUSTE_VALOR.find((t) => t.value === tipo)?.label ?? tipo;
   }
 
   private renderChart(

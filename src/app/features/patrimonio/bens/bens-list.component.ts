@@ -86,11 +86,16 @@ import { PatrimonioService } from '../patrimonio.service';
       [actions]="actions"
       [loading]="loading()"
       [clickableRows]="true"
-      searchPlaceholder="Buscar por tombamento, serial, material, modelo ou local..."
+      [serverPagination]="true"
+      [totalItems]="totalElements()"
+      searchPlaceholder="Buscar por tombamento, serial ou observação..."
       emptyTitle="Nenhum bem patrimonial encontrado"
       emptyDescription="Cadastre um novo bem tombado ou ajuste os filtros de situação."
       (rowClick)="openDetail($event)"
       (actionClick)="onAction($event)"
+      (pageChange)="onPageChange($event)"
+      (searchChange)="onSearchChange($event)"
+      (sortChange)="onSortChange($event)"
     >
       <div table-filters class="d-flex align-items-center flex-wrap gap-2">
         <select
@@ -100,7 +105,7 @@ import { PatrimonioService } from '../patrimonio.service';
           [value]="statusFilter()"
           (change)="onStatusFilter($event)"
         >
-          <option value="TODOS">Todas as situações ({{ bens().length }})</option>
+          <option value="TODOS">Todas as situações ({{ totalElements() }})</option>
           <option value="ATIVO">Ativos</option>
           <option value="INATIVO">Inativos</option>
           <option value="BAIXADO">Baixados</option>
@@ -341,6 +346,11 @@ export class BensListComponent implements OnInit {
   protected readonly selectedSetorId = signal<number | null>(null);
   protected readonly statusFilter = signal<'TODOS' | 'ATIVO' | 'INATIVO' | 'BAIXADO'>('TODOS');
   protected readonly localFilterId = signal<number | null>(null);
+  protected readonly searchTerm = signal('');
+  protected readonly pageIndex = signal(0);
+  protected readonly pageSize = signal(10);
+  protected readonly sortParam = signal<string | null>(null);
+  protected readonly totalElements = signal(0);
 
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
@@ -352,20 +362,11 @@ export class BensListComponent implements OnInit {
 
   protected readonly filteredBens = computed(() => {
     const filter = this.statusFilter();
-    const locId = this.localFilterId();
-    let list = this.bens();
-
-    if (locId) {
-      list = list.filter((b) => b.localId === locId);
-    }
-
-    if (filter === 'TODOS') {
-      return list;
-    }
+    const list = this.bens();
     if (filter === 'BAIXADO') {
       return list.filter((b) => b.statusBaixa);
     }
-    return list.filter((b) => !b.statusBaixa && b.situacao === filter);
+    return list;
   });
 
   protected readonly materialOptions = computed<readonly LookupOption<MaterialItem>[]>(() => {
@@ -457,7 +458,7 @@ export class BensListComponent implements OnInit {
     this.problem.set(null);
 
     forkJoin({
-      bens: this.patrimonioService.listBens(),
+      bensPage: this.patrimonioService.listBensPaged(this.buildBensQuery()),
       subgrupos: this.catalogoService.listSubgrupos().pipe(catchError(() => of([] as readonly SubgrupoItem[]))),
       materiais: this.catalogoService.listMateriais().pipe(catchError(() => of([] as readonly MaterialItem[]))),
       marcas: this.catalogoService.listMarcas().pipe(catchError(() => of([] as readonly MarcaItem[]))),
@@ -469,7 +470,8 @@ export class BensListComponent implements OnInit {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (data) => {
-          this.bens.set(data.bens);
+          this.bens.set(data.bensPage.items);
+          this.totalElements.set(data.bensPage.page.totalElements);
           this.subgrupos.set(data.subgrupos);
           this.materiais.set(data.materiais);
           this.marcas.set(data.marcas);
@@ -486,14 +488,67 @@ export class BensListComponent implements OnInit {
       });
   }
 
+  protected loadBensPage(): void {
+    this.loading.set(true);
+    this.problem.set(null);
+    this.patrimonioService
+      .listBensPaged(this.buildBensQuery())
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.bens.set(res.items);
+          this.totalElements.set(res.page.totalElements);
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            this.problem.set(parseHttpError(err));
+          }
+        },
+      });
+  }
+
+  protected onPageChange(event: { page: number; pageSize: number }): void {
+    this.pageIndex.set(Math.max(0, event.page - 1));
+    this.pageSize.set(event.pageSize);
+    this.loadBensPage();
+  }
+
+  protected onSearchChange(term: string): void {
+    this.searchTerm.set(term);
+    this.pageIndex.set(0);
+    this.loadBensPage();
+  }
+
+  protected onSortChange(event: { key: string; direction: 'asc' | 'desc' }): void {
+    this.sortParam.set(`${event.key},${event.direction}`);
+    this.pageIndex.set(0);
+    this.loadBensPage();
+  }
+
   protected onStatusFilter(event: Event): void {
     const val = (event.target as HTMLSelectElement).value as 'TODOS' | 'ATIVO' | 'INATIVO' | 'BAIXADO';
     this.statusFilter.set(val);
+    this.pageIndex.set(0);
+    this.loadBensPage();
   }
 
   protected onLocalFilter(event: Event): void {
     const val = (event.target as HTMLSelectElement).value;
     this.localFilterId.set(val ? Number(val) : null);
+    this.pageIndex.set(0);
+    this.loadBensPage();
+  }
+
+  private buildBensQuery() {
+    const status = this.statusFilter();
+    return {
+      localId: this.localFilterId(),
+      situacao: status === 'ATIVO' || status === 'INATIVO' ? status : null,
+      busca: this.searchTerm().trim() || null,
+      page: this.pageIndex(),
+      size: this.pageSize(),
+      sort: this.sortParam(),
+    };
   }
 
   protected onSubgrupoChange(event: Event): void {

@@ -48,12 +48,21 @@ export class AuthService {
   readonly permissions = signal<readonly PermissaoItem[]>([]);
   readonly permissionsLoaded = signal(false);
   readonly sessionReady = signal(false);
+  readonly avatarRevision = signal(0);
 
   readonly isAuthenticated = computed(() => Boolean(this.accessToken()));
 
   readonly userId = computed(() => {
     const token = this.accessToken();
     return token ? (decodeJwtPayload(token)?.sub ?? null) : null;
+  });
+
+  readonly avatarUrl = computed(() => {
+    const user = this.currentUser();
+    if (!user?.id || !user.imagem) {
+      return null;
+    }
+    return `${this.apiUrl}/accounts/${user.id}/imagem`;
   });
 
   readonly displayName = computed(() => {
@@ -129,6 +138,30 @@ export class AuthService {
         tap((tokens) => this.persistTokens(tokens)),
         switchMap(() => this.loadUserSession()),
       );
+  }
+
+  forgotPassword(cpf: string): Observable<void> {
+    const context = new HttpContext()
+      .set(SKIP_AUTH_REFRESH, true)
+      .set(SKIP_ERROR_TOAST, true);
+
+    return this.http.post<void>(
+      `${this.apiUrl}/auth/forgot-password`,
+      { cpf: stripNonDigits(cpf) },
+      { context },
+    );
+  }
+
+  resetPassword(token: string, newPassword: string): Observable<void> {
+    const context = new HttpContext()
+      .set(SKIP_AUTH_REFRESH, true)
+      .set(SKIP_ERROR_TOAST, true);
+
+    return this.http.post<void>(
+      `${this.apiUrl}/auth/reset-password`,
+      { token: token.trim(), newPassword },
+      { context },
+    );
   }
 
   /**
@@ -246,6 +279,25 @@ export class AuthService {
     }
 
     return this.http.put<void>(`${this.apiUrl}/accounts/${id}/password`, payload);
+  }
+
+  uploadMyAvatar(file: File): Observable<AccountProfile> {
+    const id = this.userId();
+    if (!id) {
+      return throwError(() => new Error('Usuário não autenticado'));
+    }
+
+    const formData = new FormData();
+    formData.append('file', file, file.name);
+
+    return this.http
+      .put<AccountProfile>(`${this.apiUrl}/accounts/${id}/imagem`, formData)
+      .pipe(
+        tap((updated) => {
+          this.currentUser.set(updated);
+          this.avatarRevision.update((n) => n + 1);
+        }),
+      );
   }
 
   hasPermission(recurso: string, operacao: PermissionOperation = 'READ'): boolean {

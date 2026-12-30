@@ -256,6 +256,7 @@ export class DataTableComponent<T extends object> {
   readonly rowClick = output<T>();
   readonly searchChange = output<string>();
   readonly pageChange = output<{ page: number; pageSize: number }>();
+  readonly sortChange = output<{ key: string; direction: SortDirection }>();
 
   protected readonly pageSizeOptions = [10, 25, 50, 100] as const;
   protected readonly skeletonRows = [1, 2, 3, 4, 5] as const;
@@ -362,12 +363,15 @@ export class DataTableComponent<T extends object> {
   }
 
   protected toggleSort(key: string): void {
+    let nextDir: SortDirection = 'asc';
     if (this.sortKey() === key) {
-      this.sortDir.update((d) => (d === 'asc' ? 'desc' : 'asc'));
+      nextDir = this.sortDir() === 'asc' ? 'desc' : 'asc';
+      this.sortDir.set(nextDir);
     } else {
       this.sortKey.set(key);
       this.sortDir.set('asc');
     }
+    this.sortChange.emit({ key, direction: nextDir });
   }
 
   protected onPageChange(nextPage: number): void {

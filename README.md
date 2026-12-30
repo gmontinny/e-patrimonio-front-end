@@ -118,21 +118,22 @@ e-patrimonio/
 │       │   └── services/               # LayoutStateService, MapStyleService, NavigationService, ToastService
 │       ├── layout/                     # Shell Xintra Standalone: MainLayout, AuthenticationLayout, Header, Sidebar, Footer, Switcher, TapToTop
 │       ├── shared/
-│       │   ├── components/             # PageHeader, DataTable, LookupField/Modal, MapPicker, MapViewer (WebGL Clustering), PdfPreviewModal, StatusBadge, ProblemAlert, ToastContainer
+│       │   ├── components/             # PageHeader, DataTable, LookupField/Modal, MapPicker, MapViewer (WebGL Clustering), PolygonMapEditor, AuthenticatedMedia, ImageUpload, PdfPreviewModal, StatusBadge, ProblemAlert, ToastContainer
 │       │   ├── directives/             # HasPermissionDirective (*appHasPermission), UppercaseDirective, CpfCnpjMaskDirective
 │       │   ├── pipes/                  # CpfPipe, CnpjPipe, BrlCurrencyPipe, YearMonthPipe
 │       │   ├── services/               # ConfirmDialogService (SweetAlert2)
 │       │   └── validators/             # Validadores BR (CPF, CNPJ, SRID 4326, Valor Residual, YYYY-MM)
 │       ├── features/
-│       │   ├── auth/                   # Login, Meu Cadastro / Alterar Senha / Permissões, Erro 403 e 404
+│       │   ├── auth/                   # Login, Recuperação/Redefinição de Senha, Meu Cadastro / Avatar Silo S3 / Troca de Senha / Permissões, Erro 403 e 404
 │       │   ├── dashboard/              # Painel gerencial com KPIs reais, ApexCharts e mapa agregado por Local
 │       │   ├── identidade/             # Usuários, Perfis (Roles), Recursos e Matriz de Permissões
 │       │   ├── organizacao/            # Entes (Multi-UF), Unidades Gestoras, Secretarias, Setores e Locais com Mapa Vetorial
 │       │   ├── catalogo/               # Grupos, Subgrupos, Materiais, Marcas, Modelos e Fornecedores
-│       │   ├── patrimonio/             # Bens (ficha em 6 abas), Transferências, Termos, Depreciação, Baixas e Hub Ciclo de Vida
+│       │   ├── patrimonio/             # Bens (ficha em 7 abas com Foto Silo S3, Anexos/Dossiê PDF, Transferências, Termos, Depreciação + Reavaliação/Impairment, Baixas), Fechamento em Lote + Tabela PCASP e Hub Ciclo de Vida
+│       │   ├── imoveis/                # Patrimônio Imobiliário (Matrícula/CAR/SIGEF, editor GeoJSON MultiPolygon no MapLibre GL JS e detecção de sobreposição PostGIS)
 │       │   ├── inventario/             # Campanhas anuais, conferência rápida por tombamento/código de barras e divergências
 │       │   ├── relatorios/             # Central de Relatórios integrada ao JasperReports 7.x do Back-End (PDF inline + XLSX via Blob autenticado)
-│       │   └── integracao-tce/         # Prestação de Contas TCE (NACIONAL_MCASP / APLIC TCE-MT, críticas, download, protocolo)
+│       │   └── integracao-tce/         # Prestação de Contas TCE (NACIONAL_MCASP / APLIC TCE-MT, críticas, histórico paginado de remessas, download, protocolo e Tabela De-Para)
 │       ├── app.config.ts               # Providers globais (Router, HttpClient + Interceptors, AppInitializer, LOCALE_ID pt-BR)
 │       └── app.routes.ts               # Rotas protegidas com authGuard + permissionGuard e Lazy Loading
 ├── .env / .env.example                 # Variáveis de ambiente locais e para Docker Compose
@@ -277,12 +278,12 @@ npm test
 npx ng test --watch=false
 ```
 
-### Cobertura Atual (43 testes / 19 suítes passando)
+### Cobertura Atual (49 testes / 20 suítes passando)
 - `src/app/app.spec.ts` — bootstrap da aplicação
 - `src/app/core/services/layout-state.service.spec.ts` — tema institucional MT, alternância claro/escuro e reset
 - `src/app/core/services/map-style.service.spec.ts` — detecção do servidor vetorial local MT (`Martin`), fallback OpenFreeMap e resolução absoluta de URLs para o Web Worker
-- `src/app/core/http/hal.model.spec.ts` — extração HAL (`_embedded`/`_links`) e parser RFC 9457 (`campos`, `409`, `429 Retry-After`)
-- `src/app/core/auth/auth.service.spec.ts` — login com normalização de CPF, carregamento de perfil/permissões, deduplicação de refresh concorrente e logout
+- `src/app/core/http/hal.model.spec.ts` — extração HAL (`_embedded`/`_links`), `PagedModel` (`extractHalPage`) e parser RFC 9457 (`campos`, `409`, `429 Retry-After`, `X-Correlation-Id`)
+- `src/app/core/auth/auth.service.spec.ts` — login com normalização de CPF, recuperação/redefinição de senha (`forgot-password`/`reset-password`), carregamento de perfil/permissões, deduplicação de refresh concorrente e logout
 - `src/app/core/http/interceptors.spec.ts` — `jwtInterceptor`, `refreshTokenInterceptor` (retry `401` e preservação de sessão em `403`) e `problemDetailInterceptor`
 - `src/app/core/auth/guards.spec.ts` — `authGuard` (`returnUrl`) e `permissionGuard` (redirecionamento `/erro/403`)
 - `src/app/shared/validators/br.validators.spec.ts` — validadores (`CPF`, `CNPJ`, coordenadas `SRID 4326`, `valorResidual < valorAquisicao`, `YYYY-MM`) e pipes BR
@@ -292,11 +293,12 @@ npx ng test --watch=false
 - `src/app/features/identidade/identidade.service.spec.ts` — normalização de CPF, controle de `version` em exclusão de roles e permissões
 - `src/app/features/organizacao/organizacao.service.spec.ts` — normalização de CNPJ/UF em Entes e `PATCH /coordenada` em Locais
 - `src/app/features/catalogo/catalogo.service.spec.ts` — normalização de CNPJ em Fornecedores e extração HAL de Catálogos
-- `src/app/features/patrimonio/patrimonio.service.spec.ts` — cadastro/edição de bens sem `usuarioId`, aceite/recusa de transferência com `version`, depreciação e baixa patrimonial
+- `src/app/features/patrimonio/patrimonio.service.spec.ts` — cadastro/edição de bens sem `usuarioId`, upload `FormData` (Silo S3), dossiê PDF, aceite/recusa de transferência com `version`, depreciação, reavaliação/impairment, fechamento em lote e baixa patrimonial
+- `src/app/features/imoveis/imovel.service.spec.ts` — cadastro de bens imóveis, atualização de geometria `MultiPolygon`, sobreposições espaciais via HAL e normalização de GeoJSON
 - `src/app/features/inventario/inventario.service.spec.ts` — criação de campanha, histórico recente, `iniciar` e `encerrar` com `version`
 - `src/app/features/relatorios/csv-export.util.spec.ts` — exportação CSV UTF-8 com BOM, delimitador `;` e escape de aspas para Excel PT-BR
 - `src/app/features/relatorios/relatorio.service.spec.ts` — emissão de relatórios JasperReports 7.x (`/api/v1/relatorios/**`) via `Blob` (PDF/XLSX), `Content-Disposition` e decodificação de `ProblemDetail` em erros `Blob`
-- `src/app/features/integracao-tce/integracao-tce.service.spec.ts` — listagem dinâmica de layouts TCE via HAL, registro de protocolo com `version`, extração de nome do arquivo binário e mapeamento de links HATEOAS de correção
+- `src/app/features/integracao-tce/integracao-tce.service.spec.ts` — listagem dinâmica de layouts TCE via HAL, histórico paginado (`PagedModel`), manutenção da Tabela De-Para com `version`, registro de protocolo, extração de nome do arquivo binário e mapeamento de links HATEOAS de correção
 
 ---
 
@@ -309,7 +311,7 @@ npx ng test --watch=false
 | **Fase 2** | Core HTTP (HAL + RFC 9457), Autenticação JWT/Refresh, RBAC (`Guards` + `*appHasPermission`), Login real, Meu Cadastro/Senha, páginas 403/404 e `.env` | Concluída |
 | **Fase 3** | Design System compartilhado (`PageHeader`, `DataTable`, `LookupField`/`LookupModal`, `MapPicker`/`MapViewer` vetorial **MapLibre GL JS**, serviço vetorial **OpenStreetMap MT** no Docker Compose, máscaras/pipes/validadores BR) | Concluída |
 | **Fase 4** | Cadastros Base: Identidade & Matriz de Permissões, Organização Pública (Multi-UF + Mapa em Locais) e Catálogos Auxiliares | Concluída |
-| **Fase 5** | Núcleo de Patrimônio: Bens (Ficha em Abas), Transferências (Mapa + Aceite/Recusa), Termos, Depreciação (ApexCharts) e Baixa Patrimonial | Concluída |
+| **Fase 5** | Núcleo de Patrimônio: Bens (Ficha em 7 abas com Foto Silo S3 e Anexos/Dossiê PDF), Transferências (Mapa + Aceite/Recusa), Termos, Depreciação (ApexCharts + Reavaliação/Impairment + Fechamento Mensal em Lote + Tabela PCASP), Baixa Patrimonial, **Bens Imóveis** (`MultiPolygon` GeoJSON + Sobreposições PostGIS) e Avatar do Usuário (Silo S3) | Concluída |
 | **Fase 6** | Inventário Físico-Financeiro Anual, Dashboard Gerencial com dados reais e Central de Relatórios integrada ao **JasperReports 7.x** do Back-End (PDF inline + XLSX + atalhos diretos em Bens, Transferências e Inventário) | Concluída |
-| **Fase 7** | Prestação de Contas TCE (`NACIONAL_MCASP` + `APLIC TCE-MT`: pré-validação, download XML/ZIP, XSD e protocolo) | Concluída |
-| **Fase 8** | Clusterização WebGL de mapas + agregação por Local no Dashboard, remoção de código morto, auditoria de guardrails, injeção de `env.js` em runtime no Docker e validação final | Concluída |
+| **Fase 7** | Prestação de Contas TCE (`NACIONAL_MCASP` + `APLIC TCE-MT`: pré-validação, histórico paginado de remessas, download XML/ZIP, protocolo e manutenção da **Tabela De-Para TCE**) | Concluída |
+| **Fase 8** | Clusterização WebGL de mapas + agregação por Local no Dashboard, paginação server-side (`PagedModel`) em Bens/Imóveis/Usuários/Inventários/Remessas, recuperação de senha (`forgot/reset-password`), `X-Correlation-Id`, injeção de `env.js` em runtime no Docker e validação final | Concluída |

@@ -21,6 +21,26 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/auth/login/login.component').then((m) => m.LoginComponent),
       },
+      {
+        path: 'esqueci-senha',
+        canActivate: [guestGuard],
+        title: 'Recuperar Senha — e-Patrimônio',
+        loadComponent: () =>
+          import('./features/auth/forgot-password/forgot-password.component').then(
+            (m) => m.ForgotPasswordComponent,
+          ),
+        data: { initialMode: 'request' },
+      },
+      {
+        path: 'redefinir-senha',
+        canActivate: [guestGuard],
+        title: 'Redefinir Senha — e-Patrimônio',
+        loadComponent: () =>
+          import('./features/auth/forgot-password/forgot-password.component').then(
+            (m) => m.ForgotPasswordComponent,
+          ),
+        data: { initialMode: 'reset' },
+      },
       { path: '', redirectTo: 'login', pathMatch: 'full' },
     ],
   },
@@ -89,6 +109,24 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/patrimonio/bens/bem-detalhe.component').then(
             (m) => m.BemDetalheComponent,
+          ),
+        data: { permission: 'patrimonio:READ' },
+      },
+      {
+        path: 'patrimonio/imoveis',
+        canActivate: [permissionGuard],
+        title: 'Bens Imóveis — e-Patrimônio',
+        loadComponent: () =>
+          import('./features/imoveis/imoveis.component').then((m) => m.ImoveisComponent),
+        data: { permission: 'patrimonio:READ' },
+      },
+      {
+        path: 'patrimonio/depreciacao-lote',
+        canActivate: [permissionGuard],
+        title: 'Fechamento de Depreciação em Lote — e-Patrimônio',
+        loadComponent: () =>
+          import('./features/patrimonio/depreciacao-lote/depreciacao-lote.component').then(
+            (m) => m.DepreciacaoLoteComponent,
           ),
         data: { permission: 'patrimonio:READ' },
       },
