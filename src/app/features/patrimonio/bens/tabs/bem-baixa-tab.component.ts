@@ -18,6 +18,7 @@ import { ProblemAlertComponent } from '../../../../shared/components/problem-ale
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { BrlCurrencyPipe } from '../../../../shared/pipes/brl-currency.pipe';
+import { InteligenciaService } from '../../../inteligencia/inteligencia.service';
 import {
   BaixaItem,
   BemItem,
@@ -127,9 +128,25 @@ import { PatrimonioService } from '../../patrimonio.service';
               </div>
 
               <div class="col-md-12">
-                <label class="form-label fw-medium">Laudo Técnico / Ata da Comissão *</label>
+                <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
+                  <label class="form-label fw-medium mb-0">Laudo Técnico / Ata da Comissão *</label>
+                  <button
+                    *appHasPermission="'inteligencia:CREATE'"
+                    type="button"
+                    class="btn btn-outline-primary btn-sm py-0 px-2 fs-12"
+                    [disabled]="generatingParecer()"
+                    (click)="gerarRascunhoParecerIa()"
+                  >
+                    @if (generatingParecer()) {
+                      <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                      Redigindo...
+                    } @else {
+                      <i class="ri-sparkling-2-line me-1" aria-hidden="true"></i> Gerar Rascunho de Parecer (IA)
+                    }
+                  </button>
+                </div>
                 <textarea
-                  rows="3"
+                  rows="5"
                   class="form-control"
                   placeholder="Descreva o parecer da comissão de avaliação/baixa..."
                   formControlName="laudoAta"
@@ -156,6 +173,7 @@ import { PatrimonioService } from '../../patrimonio.service';
 export class BemBaixaTabComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly patrimonioService = inject(PatrimonioService);
+  private readonly inteligenciaService = inject(InteligenciaService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toastService = inject(ToastService);
 
@@ -165,6 +183,7 @@ export class BemBaixaTabComponent implements OnInit {
   protected readonly modalidades = MODALIDADES_BAIXA;
   protected readonly baixa = signal<BaixaItem | null>(null);
   protected readonly saving = signal(false);
+  protected readonly generatingParecer = signal(false);
   protected readonly problem = signal<ParsedProblemDetail | null>(null);
 
   protected readonly form = this.fb.group({
@@ -219,6 +238,32 @@ export class BemBaixaTabComponent implements OnInit {
           this.baixa.set(created);
           this.toastService.success('Baixa patrimonial registrada com sucesso.');
           this.bemChanged.emit();
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            this.problem.set(parseHttpError(err));
+          }
+        },
+      });
+  }
+
+  protected gerarRascunhoParecerIa(): void {
+    this.generatingParecer.set(true);
+    this.problem.set(null);
+    const val = this.form.getRawValue();
+    this.inteligenciaService
+      .gerarMinuta({
+        tipo: 'PARECER_BAIXA',
+        referenciaId: this.bem().id,
+        observacoes: `Modalidade: ${val.modalidade}; Processo: ${val.processoAdministrativo || 'a informar'}.`,
+      })
+      .pipe(finalize(() => this.generatingParecer.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.form.controls.laudoAta.setValue(res.conteudoMarkdown);
+          this.toastService.info(
+            'Rascunho de parecer gerado pela IA — revise e edite antes de efetivar a baixa.',
+          );
         },
         error: (err: unknown) => {
           if (err instanceof HttpErrorResponse) {

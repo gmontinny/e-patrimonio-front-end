@@ -22,13 +22,20 @@ import {
 } from '../../../shared/components/data-table/data-table.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ProblemAlertComponent } from '../../../shared/components/problem-alert/problem-alert.component';
+import { UppercaseDirective } from '../../../shared/directives/uppercase.directive';
 import { SecretariaItem } from '../organizacao.model';
 import { OrganizacaoService } from '../organizacao.service';
 
 @Component({
   selector: 'app-secretarias',
   standalone: true,
-  imports: [ReactiveFormsModule, PageHeaderComponent, ProblemAlertComponent, DataTableComponent],
+  imports: [
+    ReactiveFormsModule,
+    PageHeaderComponent,
+    ProblemAlertComponent,
+    DataTableComponent,
+    UppercaseDirective,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header
@@ -47,12 +54,20 @@ import { OrganizacaoService } from '../organizacao.service';
 
     <app-problem-alert [problem]="problem()" (dismissed)="problem.set(null)" (reloadRequested)="load()" />
 
+    <ng-template #siglaTpl let-row>
+      @if (row.sigla) {
+        <span class="badge bg-primary">{{ row.sigla }}</span>
+      } @else {
+        <span class="text-muted fs-12">—</span>
+      }
+    </ng-template>
+
     <app-data-table
       [data]="items()"
-      [columns]="columns"
+      [columns]="columns()"
       [actions]="actions"
       [loading]="loading()"
-      searchPlaceholder="Buscar secretaria por código ou descrição..."
+      searchPlaceholder="Buscar secretaria por sigla, código ou descrição..."
       emptyTitle="Nenhuma secretaria cadastrada"
       (actionClick)="onAction($event)"
     />
@@ -67,15 +82,30 @@ import { OrganizacaoService } from '../organizacao.service';
 
       <form [formGroup]="form" (ngSubmit)="save(modal)" novalidate>
         <div class="modal-body">
-          <label class="form-label fw-medium">Descrição da Secretaria *</label>
-          <input
-            type="text"
-            class="form-control"
-            placeholder="Ex.: Secretaria de Estado de Planejamento e Gestão (SEPLAG)"
-            formControlName="descricao"
-            [class.is-invalid]="form.controls.descricao.invalid && form.controls.descricao.touched"
-          />
-          <div class="invalid-feedback">Informe a descrição da secretaria.</div>
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label fw-medium">Sigla</label>
+              <input
+                type="text"
+                maxlength="20"
+                class="form-control"
+                placeholder="Ex.: SEPLAG"
+                appUppercase
+                formControlName="sigla"
+              />
+            </div>
+            <div class="col-md-8">
+              <label class="form-label fw-medium">Descrição da Secretaria *</label>
+              <input
+                type="text"
+                class="form-control"
+                placeholder="Ex.: Secretaria de Estado de Planejamento e Gestão"
+                formControlName="descricao"
+                [class.is-invalid]="form.controls.descricao.invalid && form.controls.descricao.touched"
+              />
+              <div class="invalid-feedback">Informe a descrição da secretaria.</div>
+            </div>
+          </div>
         </div>
 
         <div class="modal-footer py-2 px-3">
@@ -94,6 +124,7 @@ export class SecretariasComponent implements OnInit {
   private readonly toastService = inject(ToastService);
 
   private readonly formModal = viewChild<TemplateRef<unknown>>('formModal');
+  private readonly siglaTpl = viewChild<TemplateRef<{ $implicit: SecretariaItem }>>('siglaTpl');
 
   protected readonly items = signal<readonly SecretariaItem[]>([]);
   protected readonly loading = signal(false);
@@ -101,11 +132,7 @@ export class SecretariasComponent implements OnInit {
   protected readonly problem = signal<ParsedProblemDetail | null>(null);
   protected readonly editing = signal<SecretariaItem | null>(null);
 
-  protected readonly columns: readonly DataTableColumn<SecretariaItem>[] = [
-    { key: 'id', label: 'Código', width: '90px' },
-    { key: 'descricao', label: 'Descrição' },
-    { key: 'version', label: 'Versão', align: 'center', width: '90px', formatter: (r) => `v${r.version}` },
-  ];
+  protected readonly columns = signal<readonly DataTableColumn<SecretariaItem>[]>([]);
 
   protected readonly actions: readonly DataTableAction<SecretariaItem>[] = [
     { id: 'edit', label: 'Editar', icon: 'ri-edit-line', variant: 'primary', permission: 'catalogo:UPDATE' },
@@ -113,10 +140,17 @@ export class SecretariasComponent implements OnInit {
   ];
 
   protected readonly form = this.fb.group({
+    sigla: ['', [Validators.maxLength(20)]],
     descricao: ['', [Validators.required]],
   });
 
   ngOnInit(): void {
+    this.columns.set([
+      { key: 'id', label: 'Código', width: '90px' },
+      { key: 'sigla', label: 'Sigla', width: '120px', align: 'center', template: this.siglaTpl() },
+      { key: 'descricao', label: 'Descrição' },
+      { key: 'version', label: 'Versão', align: 'center', width: '90px', formatter: (r) => `v${r.version}` },
+    ]);
     this.load();
   }
 
@@ -138,7 +172,10 @@ export class SecretariasComponent implements OnInit {
 
   protected openModal(item?: SecretariaItem): void {
     this.editing.set(item ?? null);
-    this.form.reset({ descricao: item?.descricao ?? '' });
+    this.form.reset({
+      sigla: item?.sigla ?? '',
+      descricao: item?.descricao ?? '',
+    });
     const tpl = this.formModal();
     if (tpl) {
       this.modalService.open(tpl, { centered: true });
@@ -152,12 +189,12 @@ export class SecretariasComponent implements OnInit {
     }
 
     this.saving.set(true);
-    const descricao = this.form.controls.descricao.value.trim();
+    const { sigla, descricao } = this.form.getRawValue();
     const current = this.editing();
 
     const req$ = current
-      ? this.service.updateSecretaria(current.id, descricao, current.version)
-      : this.service.createSecretaria(descricao);
+      ? this.service.updateSecretaria(current.id, descricao.trim(), current.version, sigla)
+      : this.service.createSecretaria(descricao.trim(), sigla);
 
     req$.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {

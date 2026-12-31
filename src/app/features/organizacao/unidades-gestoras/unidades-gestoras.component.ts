@@ -10,12 +10,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
-import { finalize } from 'rxjs';
+import { Observable, finalize } from 'rxjs';
 import { ParsedProblemDetail, parseHttpError } from '../../../core/http/problem-detail.model';
 import { ToastService } from '../../../core/services/toast.service';
 import {
+  DataTableAction,
+  DataTableActionEvent,
   DataTableColumn,
   DataTableComponent,
 } from '../../../shared/components/data-table/data-table.component';
@@ -32,6 +34,7 @@ import { OrganizacaoService } from '../organizacao.service';
   standalone: true,
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     PageHeaderComponent,
     ProblemAlertComponent,
     DataTableComponent,
@@ -56,6 +59,18 @@ import { OrganizacaoService } from '../organizacao.service';
 
     <app-problem-alert [problem]="problem()" (dismissed)="problem.set(null)" (reloadRequested)="loadEntes()" />
 
+    @if (!loading() && entes().length === 0) {
+      <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <span class="fs-13">
+          <i class="ri-information-line me-1" aria-hidden="true"></i>
+          Nenhum Ente Público cadastrado ainda. Cadastre ou importe entes (SICONFI/IBGE) antes de criar Unidades Gestoras.
+        </span>
+        <a routerLink="/organizacao/entes" class="btn btn-primary btn-sm">
+          <i class="ri-government-line me-1" aria-hidden="true"></i> Ir para Entes (Multi-UF)
+        </a>
+      </div>
+    }
+
     <div class="card custom-card mb-3">
       <div class="card-body py-3">
         <div class="row align-items-end g-3">
@@ -66,6 +81,7 @@ import { OrganizacaoService } from '../organizacao.service';
               modalTitle="Selecionar Ente Público"
               placeholder="Selecione um ente..."
               [clearable]="false"
+              [formControl]="selectedEnteIdControl"
               (optionSelected)="onEnteSelected($event)"
             />
           </div>
@@ -83,16 +99,18 @@ import { OrganizacaoService } from '../organizacao.service';
     <app-data-table
       [data]="unidades()"
       [columns]="columns"
+      [actions]="actions"
       [loading]="loading()"
       searchPlaceholder="Buscar por código ou nome da Unidade Gestora..."
       emptyTitle="Nenhuma Unidade Gestora encontrada"
       emptyDescription="Selecione um Ente ou cadastre uma nova Unidade Gestora."
+      (actionClick)="onAction($event)"
     />
 
     <ng-template #ugModal let-modal>
       <div class="modal-header bg-primary text-white py-2 px-3">
         <h5 class="modal-title fs-15 fw-semibold mb-0">
-          Nova Unidade Gestora — {{ selectedEnte()?.nome }}
+          {{ editingUg() ? 'Alterar Unidade Gestora' : 'Nova Unidade Gestora' }} — {{ selectedEnte()?.nome }}
         </h5>
         <button type="button" class="btn-close btn-close-white" aria-label="Fechar" (click)="modal.dismiss()"></button>
       </div>
@@ -147,10 +165,17 @@ export class UnidadesGestorasComponent implements OnInit {
   protected readonly Boolean = Boolean;
   protected readonly entes = signal<readonly EnteItem[]>([]);
   protected readonly selectedEnte = signal<EnteItem | null>(null);
+  protected readonly editingUg = signal<UnidadeGestoraItem | null>(null);
   protected readonly unidades = signal<readonly UnidadeGestoraItem[]>([]);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly problem = signal<ParsedProblemDetail | null>(null);
+
+  protected readonly selectedEnteIdControl = this.fb.control<number | null>(null);
+
+  protected readonly actions: readonly DataTableAction<UnidadeGestoraItem>[] = [
+    { id: 'edit', label: 'Editar UG', icon: 'ri-edit-line', variant: 'primary', permission: 'patrimonio:UPDATE' },
+  ];
 
   protected readonly enteOptions = computed<readonly LookupOption<EnteItem>[]>(() =>
     this.entes().map((e) => ({
@@ -193,6 +218,7 @@ export class UnidadesGestorasComponent implements OnInit {
             : list[0] ?? null);
 
         this.selectedEnte.set(chosen);
+        this.selectedEnteIdControl.setValue(chosen?.id ?? null, { emitEvent: false });
         if (chosen) {
           this.loadUnidades(chosen.id);
         } else {
@@ -212,6 +238,7 @@ export class UnidadesGestorasComponent implements OnInit {
   protected onEnteSelected(option: LookupOption<EnteItem> | null): void {
     const ente = option?.raw ?? null;
     this.selectedEnte.set(ente);
+    this.selectedEnteIdControl.setValue(ente?.id ?? null, { emitEvent: false });
     if (ente) {
       this.loadUnidades(ente.id);
     } else {
@@ -219,11 +246,21 @@ export class UnidadesGestorasComponent implements OnInit {
     }
   }
 
-  protected openModal(): void {
-    this.form.reset({ codigo: '', nome: '' });
+  protected openModal(item?: UnidadeGestoraItem): void {
+    this.editingUg.set(item ?? null);
+    this.form.reset({
+      codigo: item?.codigo ?? '',
+      nome: item?.nome ?? '',
+    });
     const tpl = this.ugModal();
     if (tpl) {
       this.modalService.open(tpl, { centered: true });
+    }
+  }
+
+  protected onAction(event: DataTableActionEvent<UnidadeGestoraItem>): void {
+    if (event.actionId === 'edit') {
+      this.openModal(event.row);
     }
   }
 
@@ -236,21 +273,34 @@ export class UnidadesGestorasComponent implements OnInit {
 
     this.saving.set(true);
     const { codigo, nome } = this.form.getRawValue();
-    this.service
-      .createUnidadeGestora(ente.id, { codigo: codigo.trim(), nome: nome.trim() })
-      .pipe(finalize(() => this.saving.set(false)))
-      .subscribe({
-        next: () => {
-          this.toastService.success('Unidade Gestora cadastrada com sucesso.');
-          modal.close();
-          this.loadUnidades(ente.id);
-        },
-        error: (err: unknown) => {
-          if (err instanceof HttpErrorResponse) {
-            this.problem.set(parseHttpError(err));
-          }
-        },
-      });
+    const current = this.editingUg();
+    const req$: Observable<unknown> = current
+      ? this.service.updateUnidadeGestora(ente.id, current.id, {
+          codigo: codigo.trim(),
+          nome: nome.trim(),
+          version: current.version,
+        })
+      : this.service.createUnidadeGestora(ente.id, {
+          codigo: codigo.trim(),
+          nome: nome.trim(),
+        });
+
+    req$.pipe(finalize(() => this.saving.set(false))).subscribe({
+      next: () => {
+        this.toastService.success(
+          current
+            ? 'Unidade Gestora atualizada com sucesso.'
+            : 'Unidade Gestora cadastrada com sucesso.',
+        );
+        modal.close();
+        this.loadUnidades(ente.id);
+      },
+      error: (err: unknown) => {
+        if (err instanceof HttpErrorResponse) {
+          this.problem.set(parseHttpError(err));
+        }
+      },
+    });
   }
 
   private loadUnidades(enteId: number): void {

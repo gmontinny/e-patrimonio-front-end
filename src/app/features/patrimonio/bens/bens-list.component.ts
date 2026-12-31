@@ -27,8 +27,14 @@ import { LookupOption } from '../../../shared/components/lookup/lookup.model';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ProblemAlertComponent } from '../../../shared/components/problem-alert/problem-alert.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { UppercaseDirective } from '../../../shared/directives/uppercase.directive';
 import { formatCnpj } from '../../../shared/validators/br.validators';
+import {
+  ClassificacaoPcaspResultadoItem,
+  ExtracaoNfResultadoItem,
+} from '../../inteligencia/inteligencia.model';
+import { InteligenciaService } from '../../inteligencia/inteligencia.service';
 import {
   FornecedorItem,
   MarcaItem,
@@ -53,6 +59,7 @@ import { PatrimonioService } from '../patrimonio.service';
     StatusBadgeComponent,
     LookupFieldComponent,
     UppercaseDirective,
+    HasPermissionDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -284,17 +291,7 @@ import { PatrimonioService } from '../patrimonio.service';
               }
             </div>
 
-            <div class="col-md-6">
-              <label class="form-label fw-medium">URL da Foto / Anexo (opcional)</label>
-              <input
-                type="text"
-                class="form-control"
-                placeholder="https://... ou /uploads/bem.jpg"
-                formControlName="imagem"
-              />
-            </div>
-
-            <div class="col-md-6">
+            <div class="col-md-12">
               <label class="form-label fw-medium">Observações</label>
               <input
                 type="text"
@@ -302,6 +299,80 @@ import { PatrimonioService } from '../patrimonio.service';
                 placeholder="Estado de conservação, nota fiscal, empenho..."
                 formControlName="observacao"
               />
+            </div>
+
+            <!-- Assistente IA Human-in-the-Loop (PCASP + Leitura de NF PDF) -->
+            <div *appHasPermission="'inteligencia:CREATE'" class="col-12">
+              <div class="border rounded p-3 bg-light-subtle">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <div class="fs-12 fw-semibold text-primary">
+                    <i class="ri-sparkling-2-line me-1" aria-hidden="true"></i>
+                    Assistente IA (Revisão Humana Obrigatória)
+                  </div>
+                  <div class="d-flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      class="btn btn-outline-primary btn-sm py-1 px-2 fs-12"
+                      [disabled]="classifyingPcasp() || !form.controls.materialId.value"
+                      (click)="sugerirPcaspIa()"
+                    >
+                      @if (classifyingPcasp()) {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                      } @else {
+                        <i class="ri-price-tag-3-line me-1" aria-hidden="true"></i>
+                      }
+                      Sugerir PCASP / Vida Útil (IA)
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-outline-success btn-sm py-1 px-2 fs-12"
+                      [disabled]="extractingNf()"
+                      (click)="nfInput.click()"
+                    >
+                      @if (extractingNf()) {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                        Lendo NF...
+                      } @else {
+                        <i class="ri-file-search-line me-1" aria-hidden="true"></i> Ler Nota Fiscal PDF (IA)
+                      }
+                    </button>
+                    <input
+                      #nfInput
+                      type="file"
+                      class="d-none"
+                      accept="application/pdf,image/jpeg,image/png,image/webp"
+                      (change)="onNfFileSelected($event)"
+                    />
+                  </div>
+                </div>
+
+                @if (pcaspSuggestion(); as sug) {
+                  <div class="alert alert-info py-2 px-3 fs-12 mt-2 mb-0">
+                    <div class="fw-semibold">
+                      Conta PCASP sugerida: <code>{{ sug.contaPcaspSugerida }}</code>
+                      @if (sug.descricaoConta) { — {{ sug.descricaoConta }} }
+                    </div>
+                    <div>
+                      Vida útil: <strong>{{ sug.vidaUtilMesesSugerida ?? '—' }} meses</strong> •
+                      Residual: <strong>{{ sug.percentualResidualSugerido ?? '—' }}%</strong> •
+                      Depreciável: <strong>{{ sug.depreciavel ? 'Sim' : 'Não' }}</strong>
+                    </div>
+                    @if (sug.justificativa) {
+                      <div class="text-muted mt-1">{{ sug.justificativa }}</div>
+                    }
+                  </div>
+                }
+
+                @if (nfExtraction(); as nf) {
+                  <div class="alert alert-warning py-2 px-3 fs-12 mt-2 mb-0">
+                    <div class="fw-semibold mb-1">
+                      <i class="ri-alert-line me-1" aria-hidden="true"></i>
+                      Dados extraídos da NF (confira antes de salvar):
+                    </div>
+                    <pre class="mb-0 fs-11" style="white-space: pre-wrap">{{ nf.dadosExtraidosJson }}</pre>
+                  </div>
+                }
+              </div>
             </div>
           </div>
         </div>
@@ -324,6 +395,7 @@ export class BensListComponent implements OnInit {
   private readonly patrimonioService = inject(PatrimonioService);
   private readonly catalogoService = inject(CatalogoService);
   private readonly organizacaoService = inject(OrganizacaoService);
+  private readonly inteligenciaService = inject(InteligenciaService);
   private readonly modalService = inject(NgbModal);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
@@ -354,6 +426,10 @@ export class BensListComponent implements OnInit {
 
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
+  protected readonly classifyingPcasp = signal(false);
+  protected readonly extractingNf = signal(false);
+  protected readonly pcaspSuggestion = signal<ClassificacaoPcaspResultadoItem | null>(null);
+  protected readonly nfExtraction = signal<ExtracaoNfResultadoItem | null>(null);
   protected readonly problem = signal<ParsedProblemDetail | null>(null);
 
   protected readonly materialMap = computed(() => new Map(this.materiais().map((m) => [m.id, m.descricao])));
@@ -582,6 +658,8 @@ export class BensListComponent implements OnInit {
     this.selectedSubgrupoId.set(null);
     this.selectedMarcaId.set(null);
     this.selectedSetorId.set(null);
+    this.pcaspSuggestion.set(null);
+    this.nfExtraction.set(null);
     this.form.reset({
       id: '',
       serial: '',
@@ -597,6 +675,79 @@ export class BensListComponent implements OnInit {
     if (tpl) {
       this.modalService.open(tpl, { size: 'xl', centered: true, scrollable: true });
     }
+  }
+
+  protected sugerirPcaspIa(): void {
+    const matId = this.form.controls.materialId.value;
+    if (!matId) return;
+    const descricaoMaterial = this.materialMap().get(matId) ?? `Material #${matId}`;
+
+    this.classifyingPcasp.set(true);
+    this.pcaspSuggestion.set(null);
+    this.inteligenciaService
+      .classificarPcasp({ descricaoMaterial })
+      .pipe(finalize(() => this.classifyingPcasp.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.pcaspSuggestion.set(res);
+          const obsAtual = this.form.controls.observacao.value.trim();
+          const nota = `PCASP sugerido (IA): ${res.contaPcaspSugerida}`;
+          if (!obsAtual.includes(res.contaPcaspSugerida)) {
+            this.form.controls.observacao.setValue(obsAtual ? `${obsAtual} | ${nota}` : nota);
+          }
+          this.toastService.info('Classificação PCASP sugerida pela IA — revise antes de salvar.');
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            this.problem.set(parseHttpError(err));
+          }
+        },
+      });
+  }
+
+  protected onNfFileSelected(event: Event): void {
+    const inputEl = event.target as HTMLInputElement;
+    const file = inputEl.files?.item(0);
+    inputEl.value = '';
+    if (!file) return;
+
+    this.extractingNf.set(true);
+    this.nfExtraction.set(null);
+    this.inteligenciaService
+      .extrairNf(file)
+      .pipe(finalize(() => this.extractingNf.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.nfExtraction.set(res);
+          try {
+            const parsed = res.dadosExtraidosJson
+              ? (JSON.parse(res.dadosExtraidosJson) as Record<string, unknown>)
+              : null;
+            if (parsed) {
+              const serial = parsed['serial'] ?? parsed['numeroSerie'];
+              if (typeof serial === 'string' && serial.trim() && !this.form.controls.serial.value) {
+                this.form.controls.serial.setValue(serial.trim().toUpperCase());
+              }
+              const nf = parsed['notaFiscal'] ?? parsed['numeroNota'] ?? parsed['numero'];
+              if (typeof nf === 'string' && nf.trim()) {
+                const currentObs = this.form.controls.observacao.value.trim();
+                const tag = `NF ${nf.trim()}`;
+                if (!currentObs.includes(tag)) {
+                  this.form.controls.observacao.setValue(currentObs ? `${currentObs} | ${tag}` : tag);
+                }
+              }
+            }
+          } catch {
+            // JSON livre exibido no bloco de revisão
+          }
+          this.toastService.info('Dados da NF extraídos pela IA — confira todos os campos.');
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            this.problem.set(parseHttpError(err));
+          }
+        },
+      });
   }
 
   protected save(modal: { close: () => void }): void {

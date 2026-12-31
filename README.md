@@ -63,6 +63,7 @@ flowchart LR
 | **Ícones** | RemixIcons, Bootstrap Icons, Tabler Icons, Feather | Assets locais | Conjunto enxuto migrado do Xintra sem fontes/demos supérfluas. |
 | **Mapas / GIS (Vetorial)** | MapLibre GL JS (`maplibre-gl` + `pmtiles`) + **Martin (Docker OSM MT)** | `6.x` / `4.x` | Mapas vetoriais 100% gratuitos (WebGL / BSD-3-Clause) com clusterização nativa GeoJSON (`cluster: true`), base local OpenStreetMap do Estado de MT no Docker Compose e fallback gratuito OpenFreeMap (SRID 4326 / WGS 84). |
 | **Gráficos** | ApexCharts (`apexcharts`) | `8.10.2` | Indicadores do Dashboard, curvas de depreciação (simulado × apurado) e inventário. |
+| **Grafo de Vínculos** | Cytoscape.js (`cytoscape`) | `3.x` | Explorador visual interativo do Grafo de Vínculos (**Neo4j**) na paleta oficial MT para auditoria CGE. |
 | **Diálogos** | SweetAlert2 (`sweetalert2`) + Toasts próprios | `11.26.42` | Confirmações de operações críticas (baixa, encerramento de inventário/termo, recusa) e feedback RFC 9457. |
 | **Reatividade HTTP** | RxJS | `~7.8.0` | Fluxos assíncronos HTTP, deduplicação concorrente de refresh token e debounce de pesquisas. |
 | **Testes Unitários** | Vitest + jsdom (`@angular/build:unit-test`) | `5.x` / `31.x` | Execução rápida de testes de services, interceptors, guards, helpers HAL e componentes. |
@@ -127,12 +128,13 @@ e-patrimonio/
 │       │   ├── auth/                   # Login, Recuperação/Redefinição de Senha, Meu Cadastro / Avatar Silo S3 / Troca de Senha / Permissões, Erro 403 e 404
 │       │   ├── dashboard/              # Painel gerencial com KPIs reais, ApexCharts e mapa agregado por Local
 │       │   ├── identidade/             # Usuários, Perfis (Roles), Recursos e Matriz de Permissões
-│       │   ├── organizacao/            # Entes (Multi-UF), Unidades Gestoras, Secretarias, Setores e Locais com Mapa Vetorial
+│       │   ├── organizacao/            # Entes (Multi-UF + Importação SICONFI/IBGE), Unidades Gestoras, Secretarias (com Sigla), Setores e Locais com MapPicker arrastável
 │       │   ├── catalogo/               # Grupos, Subgrupos, Materiais, Marcas, Modelos e Fornecedores
 │       │   ├── patrimonio/             # Bens (ficha em 7 abas com Foto Silo S3, Anexos/Dossiê PDF, Transferências, Termos, Depreciação + Reavaliação/Impairment, Baixas), Fechamento em Lote + Tabela PCASP e Hub Ciclo de Vida
 │       │   ├── imoveis/                # Patrimônio Imobiliário (Matrícula/CAR/SIGEF, editor GeoJSON MultiPolygon no MapLibre GL JS e detecção de sobreposição PostGIS)
-│       │   ├── inventario/             # Campanhas anuais, conferência rápida por tombamento/código de barras e divergências
+│       │   ├── inventario/             # Campanhas anuais paginadas, conferência rápida por tombamento/código de barras, divergências e Ata assistida por IA
 │       │   ├── relatorios/             # Central de Relatórios integrada ao JasperReports 7.x do Back-End (PDF inline + XLSX via Blob autenticado)
+│       │   ├── inteligencia/           # Radar de Anomalias CGE, Explorador de Grafo Neo4j (Cytoscape.js) e Copiloto IA (Human-in-the-Loop)
 │       │   └── integracao-tce/         # Prestação de Contas TCE (NACIONAL_MCASP / APLIC TCE-MT, críticas, histórico paginado de remessas, download, protocolo e Tabela De-Para)
 │       ├── app.config.ts               # Providers globais (Router, HttpClient + Interceptors, AppInitializer, LOCALE_ID pt-BR)
 │       └── app.routes.ts               # Rotas protegidas com authGuard + permissionGuard e Lazy Loading
@@ -179,6 +181,7 @@ O controle de rotas (`permissionGuard`), visibilidade do menu (`NavigationServic
 | `catalogo` | Grupos, Subgrupos, Materiais, Marcas, Modelos, Fornecedores, Secretarias, Setores e Locais | `CREATE`, `READ`, `UPDATE`, `DELETE` |
 | `integracao_tce` | Prestação de Contas (NACIONAL_MCASP / APLIC TCE-MT) | `CREATE`, `READ`, `UPDATE`, `DELETE` |
 | `relatorios` | Emissão de Relatórios Oficiais (JasperReports 7.x: PDF/XLSX, Termos e Inventário Conclusivo) | `READ` (`consultar`) |
+| `inteligencia` | Radar de Anomalias CGE, Explorador de Grafo Neo4j e Copiloto / Assistentes IA (Human-in-the-Loop) | `CREATE`, `READ` |
 | `accounts` | Gestão de Usuários e Dados Cadastrais | `CREATE`, `READ`, `UPDATE`, `DELETE` |
 | `roles` | Perfis de Acesso (Roles) | `CREATE`, `READ`, `UPDATE`, `DELETE` |
 | `recursos` | Recursos Protegidos do Sistema | `CREATE`, `READ`, `UPDATE`, `DELETE` |
@@ -278,7 +281,7 @@ npm test
 npx ng test --watch=false
 ```
 
-### Cobertura Atual (49 testes / 20 suítes passando)
+### Cobertura Atual (51 testes / 21 suítes passando)
 - `src/app/app.spec.ts` — bootstrap da aplicação
 - `src/app/core/services/layout-state.service.spec.ts` — tema institucional MT, alternância claro/escuro e reset
 - `src/app/core/services/map-style.service.spec.ts` — detecção do servidor vetorial local MT (`Martin`), fallback OpenFreeMap e resolução absoluta de URLs para o Web Worker
@@ -299,6 +302,7 @@ npx ng test --watch=false
 - `src/app/features/relatorios/csv-export.util.spec.ts` — exportação CSV UTF-8 com BOM, delimitador `;` e escape de aspas para Excel PT-BR
 - `src/app/features/relatorios/relatorio.service.spec.ts` — emissão de relatórios JasperReports 7.x (`/api/v1/relatorios/**`) via `Blob` (PDF/XLSX), `Content-Disposition` e decodificação de `ProblemDetail` em erros `Blob`
 - `src/app/features/integracao-tce/integracao-tce.service.spec.ts` — listagem dinâmica de layouts TCE via HAL, histórico paginado (`PagedModel`), manutenção da Tabela De-Para com `version`, registro de protocolo, extração de nome do arquivo binário e mapeamento de links HATEOAS de correção
+- `src/app/features/inteligencia/inteligencia.service.spec.ts` — detecção dinâmica de capacidades IA/Neo4j com degradação graciosa, Radar CGE, subgrafo Neo4j, classificação PCASP, extração de NF (`FormData`) e minutas assistidas por IA
 
 ---
 
@@ -315,3 +319,4 @@ npx ng test --watch=false
 | **Fase 6** | Inventário Físico-Financeiro Anual, Dashboard Gerencial com dados reais e Central de Relatórios integrada ao **JasperReports 7.x** do Back-End (PDF inline + XLSX + atalhos diretos em Bens, Transferências e Inventário) | Concluída |
 | **Fase 7** | Prestação de Contas TCE (`NACIONAL_MCASP` + `APLIC TCE-MT`: pré-validação, histórico paginado de remessas, download XML/ZIP, protocolo e manutenção da **Tabela De-Para TCE**) | Concluída |
 | **Fase 8** | Clusterização WebGL de mapas + agregação por Local no Dashboard, paginação server-side (`PagedModel`) em Bens/Imóveis/Usuários/Inventários/Remessas, recuperação de senha (`forgot/reset-password`), `X-Correlation-Id`, injeção de `env.js` em runtime no Docker e validação final | Concluída |
+| **Fase 9** | **Inteligência Patrimonial (Radar CGE, Grafo Neo4j com Cytoscape.js e Copiloto IA Human-in-the-Loop)**, assistentes embutidos (PCASP, NF PDF, Parecer de Baixa, Ata de Inventário), `MapPicker` arrastável com confirmação explícita, importação de Entes SICONFI/IBGE, edição de Entes/UGs e `sigla` em Secretarias | Concluída |

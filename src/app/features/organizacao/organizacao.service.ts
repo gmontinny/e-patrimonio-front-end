@@ -5,14 +5,17 @@ import { stripNonDigits } from '../../core/auth/auth.model';
 import { API_URL } from '../../core/config/app-config';
 import { HalCollection, extractHalList } from '../../core/http/hal.model';
 import {
+  EnteAlterarRequest,
   EnteItem,
   EnteRequest,
+  ImportacaoEntesItem,
   LocalAlterarRequest,
   LocalCoordenadaRequest,
   LocalCriarRequest,
   LocalItem,
   SecretariaItem,
   SetorItem,
+  UnidadeGestoraAlterarRequest,
   UnidadeGestoraItem,
   UnidadeGestoraRequest,
 } from './organizacao.model';
@@ -40,6 +43,26 @@ export class OrganizacaoService {
     });
   }
 
+  updateEnte(id: number, payload: EnteAlterarRequest): Observable<EnteItem> {
+    return this.http.put<EnteItem>(`${this.apiUrl}/patrimonio/entes/${id}`, {
+      ...payload,
+      uf: payload.uf.toUpperCase(),
+      cnpj: stripNonDigits(payload.cnpj),
+    });
+  }
+
+  importarEntes(uf?: string | null): Observable<ImportacaoEntesItem> {
+    let params = new HttpParams();
+    if (uf?.trim()) {
+      params = params.set('uf', uf.trim().toUpperCase());
+    }
+    return this.http.post<ImportacaoEntesItem>(
+      `${this.apiUrl}/patrimonio/entes/importar`,
+      null,
+      { params },
+    );
+  }
+
   listUnidadesGestoras(enteId: number): Observable<readonly UnidadeGestoraItem[]> {
     return this.http
       .get<HalCollection<UnidadeGestoraItem>>(
@@ -55,6 +78,17 @@ export class OrganizacaoService {
     );
   }
 
+  updateUnidadeGestora(
+    enteId: number,
+    ugId: number,
+    payload: UnidadeGestoraAlterarRequest,
+  ): Observable<UnidadeGestoraItem> {
+    return this.http.put<UnidadeGestoraItem>(
+      `${this.apiUrl}/patrimonio/entes/${enteId}/unidades-gestoras/${ugId}`,
+      payload,
+    );
+  }
+
   // ---- Secretarias ----
 
   listSecretarias(): Observable<readonly SecretariaItem[]> {
@@ -63,13 +97,22 @@ export class OrganizacaoService {
       .pipe(map((res) => extractHalList<SecretariaItem>(res)));
   }
 
-  createSecretaria(descricao: string): Observable<void> {
-    return this.http.post<void>(`${this.apiUrl}/catalogo/secretarias`, { descricao });
+  createSecretaria(descricao: string, sigla?: string | null): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/catalogo/secretarias`, {
+      descricao,
+      sigla: sigla?.trim() ? sigla.trim().toUpperCase() : null,
+    });
   }
 
-  updateSecretaria(id: number, descricao: string, version: number): Observable<void> {
+  updateSecretaria(
+    id: number,
+    descricao: string,
+    version: number,
+    sigla?: string | null,
+  ): Observable<void> {
     return this.http.put<void>(`${this.apiUrl}/catalogo/secretarias/${id}`, {
       descricao,
+      sigla: sigla?.trim() ? sigla.trim().toUpperCase() : null,
       version,
     });
   }

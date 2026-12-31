@@ -6,7 +6,9 @@ import { AuthService } from '../../core/auth/auth.service';
 import { LayoutStateService } from '../../core/services/layout-state.service';
 import { NavigationService } from '../../core/services/navigation.service';
 import { ToastService } from '../../core/services/toast.service';
+import { IaCopilotDrawerComponent } from '../../features/inteligencia/copilot/ia-copilot-drawer.component';
 import { AuthenticatedMediaComponent } from '../../shared/components/authenticated-media/authenticated-media.component';
+import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 import { SwitcherComponent } from '../switcher/switcher.component';
 
 @Component({
@@ -19,6 +21,7 @@ import { SwitcherComponent } from '../switcher/switcher.component';
     NgbDropdownMenu,
     NgbDropdownItem,
     AuthenticatedMediaComponent,
+    HasPermissionDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
@@ -115,6 +118,18 @@ import { SwitcherComponent } from '../switcher/switcher.component';
             <span class="badge bg-primary-transparent text-primary border border-primary border-opacity-25 px-2 py-1">
               <i class="ri-government-line me-1"></i> Governo de MT
             </span>
+          </li>
+
+          <li *appHasPermission="'inteligencia:READ'" class="header-element d-flex align-items-center me-1">
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm py-1 px-2 fs-12 d-flex align-items-center gap-1"
+              title="Abrir Assistente Patrimonial IA (Somente Leitura)"
+              (click)="openCopilot()"
+            >
+              <i class="ri-sparkling-2-line fs-15" aria-hidden="true"></i>
+              <span class="d-none d-md-inline">Copiloto IA</span>
+            </button>
           </li>
 
           <li class="header-element header-theme-mode">
@@ -282,6 +297,10 @@ export class HeaderComponent {
 
   protected openSwitcher(): void {
     this.offcanvas.open(SwitcherComponent, { position: 'end' });
+  }
+
+  protected openCopilot(): void {
+    this.offcanvas.open(IaCopilotDrawerComponent, { position: 'end' });
   }
 
   protected toggleFullscreen(): void {

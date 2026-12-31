@@ -9,7 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgbModal, NgbPagination } from '@ng-bootstrap/ng-bootstrap';
 import { finalize, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -23,6 +23,8 @@ import { HasPermissionDirective } from '../../shared/directives/has-permission.d
 import { UppercaseDirective } from '../../shared/directives/uppercase.directive';
 import { EnteItem, UnidadeGestoraItem } from '../organizacao/organizacao.model';
 import { OrganizacaoService } from '../organizacao/organizacao.service';
+import { MinutaResultadoItem } from '../inteligencia/inteligencia.model';
+import { InteligenciaService } from '../inteligencia/inteligencia.service';
 import { BemItem } from '../patrimonio/patrimonio.model';
 import { PatrimonioService } from '../patrimonio/patrimonio.service';
 import { FormatoRelatorio } from '../relatorios/relatorio.model';
@@ -39,6 +41,7 @@ import { InventarioService } from './inventario.service';
   selector: 'app-inventario',
   standalone: true,
   imports: [
+    FormsModule,
     ReactiveFormsModule,
     NgbPagination,
     PageHeaderComponent,
@@ -80,6 +83,20 @@ import { InventarioService } from './inventario.service';
         [disabled]="!inventario() || emittingReport()"
       >
         <i class="ri-file-excel-2-line me-1" aria-hidden="true"></i> Conclusivo (XLSX)
+      </button>
+      <button
+        *appHasPermission="'inteligencia:CREATE'"
+        type="button"
+        class="btn btn-primary btn-sm"
+        (click)="gerarAtaIa()"
+        [disabled]="!inventario() || generatingAta()"
+      >
+        @if (generatingAta()) {
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+          Gerando Ata...
+        } @else {
+          <i class="ri-sparkling-2-line me-1" aria-hidden="true"></i> Rascunho de Ata (IA)
+        }
       </button>
     </app-page-header>
 
@@ -527,6 +544,36 @@ import { InventarioService } from './inventario.service';
         </div>
       </form>
     </ng-template>
+
+    <!-- Modal Rascunho de Ata de Inventário (IA — Revisão Humana Obrigatória) -->
+    <ng-template #ataModal let-modal>
+      <div class="modal-header bg-primary text-white py-2 px-3">
+        <h5 class="modal-title fs-15 fw-semibold mb-0">
+          <i class="ri-sparkling-2-line me-1" aria-hidden="true"></i>
+          {{ activeAta()?.titulo || 'Rascunho de Ata de Inventário (IA)' }}
+        </h5>
+        <button type="button" class="btn-close btn-close-white" aria-label="Fechar" (click)="modal.dismiss()"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-warning py-2 px-3 fs-12 mb-3">
+          <i class="ri-user-follow-line me-1" aria-hidden="true"></i>
+          <strong>Revisão humana obrigatória:</strong>
+          {{ activeAta()?.avisoGovernanca || 'Revise e edite o rascunho antes de incluir no processo oficial de inventário.' }}
+        </div>
+        <textarea
+          rows="14"
+          class="form-control font-monospace fs-12"
+          [ngModel]="editableAta()"
+          (ngModelChange)="editableAta.set($event)"
+        ></textarea>
+      </div>
+      <div class="modal-footer py-2 px-3">
+        <button type="button" class="btn btn-outline-primary btn-sm" (click)="copyAta()">
+          <i class="ri-file-copy-line me-1" aria-hidden="true"></i> Copiar Ata
+        </button>
+        <button type="button" class="btn btn-light border btn-sm" (click)="modal.close()">Fechar</button>
+      </div>
+    </ng-template>
   `,
 })
 export class InventarioComponent implements OnInit {
@@ -535,11 +582,13 @@ export class InventarioComponent implements OnInit {
   private readonly organizacaoService = inject(OrganizacaoService);
   private readonly patrimonioService = inject(PatrimonioService);
   private readonly relatorioService = inject(RelatorioService);
+  private readonly inteligenciaService = inject(InteligenciaService);
   private readonly modalService = inject(NgbModal);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toastService = inject(ToastService);
 
   private readonly createModal = viewChild<TemplateRef<unknown>>('createModal');
+  private readonly ataModal = viewChild<TemplateRef<unknown>>('ataModal');
 
   protected readonly resultados = RESULTADOS_CONFERENCIA;
   protected readonly inventario = signal<InventarioItem | null>(null);
@@ -561,6 +610,9 @@ export class InventarioComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly emittingReport = signal(false);
+  protected readonly generatingAta = signal(false);
+  protected readonly activeAta = signal<MinutaResultadoItem | null>(null);
+  protected readonly editableAta = signal('');
   protected readonly problem = signal<ParsedProblemDetail | null>(null);
 
   protected readonly totalBensAtivos = computed(
@@ -873,6 +925,44 @@ export class InventarioComponent implements OnInit {
           }
         },
       });
+  }
+
+  protected gerarAtaIa(): void {
+    const inv = this.inventario();
+    if (!inv) return;
+
+    this.generatingAta.set(true);
+    this.problem.set(null);
+    const st = this.stats();
+
+    this.inteligenciaService
+      .gerarMinuta({
+        tipo: 'ATA_INVENTARIO',
+        referenciaId: String(inv.id),
+        observacoes: `Exercício ${inv.exercicio}, Portaria ${inv.numeroPortaria}. Encontrados: ${st.encontrados}, Não localizados: ${st.naoLocalizados}, Divergências: ${st.divergencias}.`,
+      })
+      .pipe(finalize(() => this.generatingAta.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.activeAta.set(res);
+          this.editableAta.set(res.conteudoMarkdown);
+          const tpl = this.ataModal();
+          if (tpl) {
+            this.modalService.open(tpl, { size: 'lg', centered: true, scrollable: true });
+          }
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            this.problem.set(parseHttpError(err));
+          }
+        },
+      });
+  }
+
+  protected copyAta(): void {
+    void navigator.clipboard?.writeText(this.editableAta()).then(() => {
+      this.toastService.success('Ata de inventário copiada para a área de transferência.');
+    });
   }
 
   private loadUnidades(enteId: number): void {

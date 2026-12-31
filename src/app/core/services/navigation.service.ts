@@ -114,6 +114,28 @@ const INSTITUTIONAL_MENU: readonly NavItem[] = [
     path: '/relatorios',
     recurso: 'relatorios',
   },
+  {
+    id: 'inteligencia',
+    title: 'Inteligência & IA',
+    type: 'sub',
+    icon: 'ri-sparkling-2-line',
+    children: [
+      {
+        id: 'radar-cge',
+        title: 'Radar de Anomalias CGE',
+        type: 'link',
+        path: '/inteligencia/radar',
+        recurso: 'inteligencia',
+      },
+      {
+        id: 'grafo-neo4j',
+        title: 'Grafo de Vínculos (Neo4j)',
+        type: 'link',
+        path: '/inteligencia/grafo',
+        recurso: 'inteligencia',
+      },
+    ],
+  },
 
   { id: 'cat-cadastros', title: 'Cadastros Base', type: 'category' },
   {

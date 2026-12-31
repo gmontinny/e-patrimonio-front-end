@@ -22,6 +22,19 @@ export interface EnteRequest {
   readonly cnpj: string;
 }
 
+export interface EnteAlterarRequest extends EnteRequest {
+  readonly version: number;
+}
+
+export interface ImportacaoEntesData {
+  readonly uf: string;
+  readonly importados: number;
+  readonly ignoradosJaExistentes: number;
+  readonly totalConsultados: number;
+}
+
+export type ImportacaoEntesItem = HalResource<ImportacaoEntesData>;
+
 export interface UnidadeGestoraData {
   readonly id: number;
   readonly enteId: number;
@@ -37,14 +50,29 @@ export interface UnidadeGestoraRequest {
   readonly nome: string;
 }
 
+export interface UnidadeGestoraAlterarRequest extends UnidadeGestoraRequest {
+  readonly version: number;
+}
+
 export interface DescricaoEntityData {
   readonly id: number;
   readonly descricao: string;
   readonly version: number;
 }
 
-export type SecretariaItem = HalResource<DescricaoEntityData>;
+export interface SecretariaData extends DescricaoEntityData {
+  readonly sigla?: string | null;
+}
+
+export type SecretariaItem = HalResource<SecretariaData>;
 export type SetorItem = HalResource<DescricaoEntityData>;
+
+export function formatSecretariaLabel(sec: {
+  readonly sigla?: string | null;
+  readonly descricao: string;
+}): string {
+  return sec.sigla?.trim() ? `${sec.sigla.trim().toUpperCase()} — ${sec.descricao}` : sec.descricao;
+}
 
 export interface LocalData {
   readonly id: number;

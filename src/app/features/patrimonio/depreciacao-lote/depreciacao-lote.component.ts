@@ -100,7 +100,7 @@ import { PatrimonioService } from '../patrimonio.service';
               <select class="form-select" formControlName="secretariaId">
                 <option [ngValue]="null">Todas as secretarias da UG</option>
                 @for (s of secretarias(); track s.id) {
-                  <option [ngValue]="s.id">{{ s.descricao }}</option>
+                  <option [ngValue]="s.id">{{ s.sigla ? s.sigla + ' — ' + s.descricao : s.descricao }}</option>
                 }
               </select>
             </div>

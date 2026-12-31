@@ -156,8 +156,10 @@ import { OrganizacaoService } from '../organizacao.service';
       <div class="modal-body">
         <app-map-picker
           [coordinate]="geoCoordinate()"
+          [requireConfirmation]="true"
           height="380px"
           (coordinateChange)="geoCoordinate.set($event)"
+          (coordinateConfirmed)="geoCoordinate.set($event); saveCoordinate(modal)"
         />
       </div>
 

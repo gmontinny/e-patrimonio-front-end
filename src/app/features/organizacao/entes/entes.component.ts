@@ -11,7 +11,7 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
-import { finalize } from 'rxjs';
+import { Observable, finalize } from 'rxjs';
 import { ParsedProblemDetail, parseHttpError } from '../../../core/http/problem-detail.model';
 import { ToastService } from '../../../core/services/toast.service';
 import {
@@ -23,6 +23,7 @@ import {
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ProblemAlertComponent } from '../../../shared/components/problem-alert/problem-alert.component';
 import { CpfCnpjMaskDirective } from '../../../shared/directives/cpf-cnpj-mask.directive';
+import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { cnpjValidator, formatCnpj } from '../../../shared/validators/br.validators';
 import { BRAZIL_UFS, EnteItem, EsferaAdministrativa } from '../organizacao.model';
 import { OrganizacaoService } from '../organizacao.service';
@@ -36,6 +37,7 @@ import { OrganizacaoService } from '../organizacao.service';
     ProblemAlertComponent,
     DataTableComponent,
     CpfCnpjMaskDirective,
+    HasPermissionDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -48,6 +50,36 @@ import { OrganizacaoService } from '../organizacao.service';
       newPermission="patrimonio:CREATE"
       (newClick)="openModal()"
     >
+      <div *appHasPermission="'patrimonio:CREATE'" class="input-group input-group-sm" style="width: auto">
+        <select
+          class="form-select form-select-sm"
+          style="width: auto"
+          aria-label="UF para importação SICONFI/IBGE"
+          [value]="importUf()"
+          (change)="importUf.set($any($event.target).value)"
+        >
+          <option value="MT">MT</option>
+          <option value="ALL">Todas UFs</option>
+          @for (uf of ufs; track uf) {
+            @if (uf !== 'MT') {
+              <option [value]="uf">{{ uf }}</option>
+            }
+          }
+        </select>
+        <button
+          type="button"
+          class="btn btn-success btn-sm text-nowrap"
+          [disabled]="importing()"
+          (click)="importarSiconfi()"
+        >
+          @if (importing()) {
+            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+            Importando...
+          } @else {
+            <i class="ri-download-cloud-2-line me-1" aria-hidden="true"></i> Importar SICONFI/IBGE
+          }
+        </button>
+      </div>
       <button type="button" class="btn btn-light border btn-sm" (click)="load()" [disabled]="loading()">
         <i class="ri-refresh-line me-1" aria-hidden="true"></i> Atualizar
       </button>
@@ -67,7 +99,9 @@ import { OrganizacaoService } from '../organizacao.service';
 
     <ng-template #enteModal let-modal>
       <div class="modal-header bg-primary text-white py-2 px-3">
-        <h5 class="modal-title fs-15 fw-semibold mb-0">Novo Ente Público</h5>
+        <h5 class="modal-title fs-15 fw-semibold mb-0">
+          {{ editing() ? 'Alterar Ente Público' : 'Novo Ente Público' }}
+        </h5>
         <button type="button" class="btn-close btn-close-white" aria-label="Fechar" (click)="modal.dismiss()"></button>
       </div>
 
@@ -151,8 +185,11 @@ export class EntesComponent implements OnInit {
 
   protected readonly ufs = BRAZIL_UFS;
   protected readonly entes = signal<readonly EnteItem[]>([]);
+  protected readonly editing = signal<EnteItem | null>(null);
+  protected readonly importUf = signal('MT');
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
+  protected readonly importing = signal(false);
   protected readonly problem = signal<ParsedProblemDetail | null>(null);
 
   protected readonly columns: readonly DataTableColumn<EnteItem>[] = [
@@ -171,6 +208,13 @@ export class EntesComponent implements OnInit {
       icon: 'ri-building-4-line',
       variant: 'primary',
       permission: 'patrimonio:READ',
+    },
+    {
+      id: 'edit',
+      label: 'Editar Ente',
+      icon: 'ri-edit-line',
+      variant: 'secondary',
+      permission: 'patrimonio:UPDATE',
     },
   ];
 
@@ -202,13 +246,14 @@ export class EntesComponent implements OnInit {
       });
   }
 
-  protected openModal(): void {
+  protected openModal(item?: EnteItem): void {
+    this.editing.set(item ?? null);
     this.form.reset({
-      nome: '',
-      uf: 'MT',
-      esfera: 'ESTADUAL',
-      codigoIbge: '',
-      cnpj: '',
+      nome: item?.nome ?? '',
+      uf: item?.uf ?? 'MT',
+      esfera: item?.esfera ?? 'ESTADUAL',
+      codigoIbge: item?.codigoIbge ?? '',
+      cnpj: item?.cnpj ? formatCnpj(item.cnpj) : '',
     });
     const tpl = this.enteModal();
     if (tpl) {
@@ -216,27 +261,17 @@ export class EntesComponent implements OnInit {
     }
   }
 
-  protected save(modal: { close: () => void }): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    this.saving.set(true);
-    const val = this.form.getRawValue();
+  protected importarSiconfi(): void {
+    this.importing.set(true);
+    this.problem.set(null);
     this.service
-      .createEnte({
-        nome: val.nome.trim(),
-        uf: val.uf,
-        esfera: val.esfera,
-        codigoIbge: val.codigoIbge.trim(),
-        cnpj: val.cnpj,
-      })
-      .pipe(finalize(() => this.saving.set(false)))
+      .importarEntes(this.importUf())
+      .pipe(finalize(() => this.importing.set(false)))
       .subscribe({
-        next: () => {
-          this.toastService.success('Ente público cadastrado com sucesso.');
-          modal.close();
+        next: (res) => {
+          this.toastService.success(
+            `SICONFI/IBGE (${res.uf}): ${res.importados} ente(s) importado(s), ${res.ignoradosJaExistentes} já existente(s) de ${res.totalConsultados} consultado(s).`,
+          );
           this.load();
         },
         error: (err: unknown) => {
@@ -247,11 +282,50 @@ export class EntesComponent implements OnInit {
       });
   }
 
+  protected save(modal: { close: () => void }): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    this.saving.set(true);
+    const val = this.form.getRawValue();
+    const current = this.editing();
+    const basePayload = {
+      nome: val.nome.trim(),
+      uf: val.uf,
+      esfera: val.esfera,
+      codigoIbge: val.codigoIbge.trim(),
+      cnpj: val.cnpj,
+    };
+
+    const req$: Observable<unknown> = current
+      ? this.service.updateEnte(current.id, { ...basePayload, version: current.version })
+      : this.service.createEnte(basePayload);
+
+    req$.pipe(finalize(() => this.saving.set(false))).subscribe({
+      next: () => {
+        this.toastService.success(
+          current ? 'Ente público atualizado com sucesso.' : 'Ente público cadastrado com sucesso.',
+        );
+        modal.close();
+        this.load();
+      },
+      error: (err: unknown) => {
+        if (err instanceof HttpErrorResponse) {
+          this.problem.set(parseHttpError(err));
+        }
+      },
+    });
+  }
+
   protected onAction(event: DataTableActionEvent<EnteItem>): void {
     if (event.actionId === 'ugs') {
       void this.router.navigate(['/organizacao/unidades-gestoras'], {
         queryParams: { enteId: event.row.id },
       });
+    } else if (event.actionId === 'edit') {
+      this.openModal(event.row);
     }
   }
 }

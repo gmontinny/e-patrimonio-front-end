@@ -270,7 +270,7 @@ const RELATORIO_CARDS: readonly RelatorioCardDef[] = [
                     <select class="form-select form-select-sm" formControlName="secretariaId">
                       <option [ngValue]="null">Todas as secretarias</option>
                       @for (s of secretarias(); track s.id) {
-                        <option [ngValue]="s.id">{{ s.descricao }}</option>
+                        <option [ngValue]="s.id">{{ s.sigla ? s.sigla + ' — ' + s.descricao : s.descricao }}</option>
                       }
                     </select>
                   </div>

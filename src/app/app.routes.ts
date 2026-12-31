@@ -223,6 +223,28 @@ export const routes: Routes = [
         data: { permission: 'relatorios:READ' },
       },
 
+      // ---- Fase 9: Inteligência Patrimonial (Radar CGE, Grafo Neo4j & IA) ----
+      {
+        path: 'inteligencia/radar',
+        canActivate: [permissionGuard],
+        title: 'Radar de Anomalias CGE — e-Patrimônio',
+        loadComponent: () =>
+          import('./features/inteligencia/radar-cge/radar-cge.component').then(
+            (m) => m.RadarCgeComponent,
+          ),
+        data: { permission: 'inteligencia:READ' },
+      },
+      {
+        path: 'inteligencia/grafo',
+        canActivate: [permissionGuard],
+        title: 'Grafo de Vínculos Neo4j — e-Patrimônio',
+        loadComponent: () =>
+          import('./features/inteligencia/grafo-neo4j/grafo-neo4j.component').then(
+            (m) => m.GrafoNeo4jComponent,
+          ),
+        data: { permission: 'inteligencia:READ' },
+      },
+
       // ---- Fase 4: Organização Pública (Multi-UF) ----
       {
         path: 'organizacao/entes',
