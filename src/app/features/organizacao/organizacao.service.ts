@@ -89,18 +89,27 @@ export class OrganizacaoService {
     );
   }
 
-  // ---- Secretarias ----
+  // ---- Secretarias (vinculadas à Unidade Gestora) ----
 
-  listSecretarias(): Observable<readonly SecretariaItem[]> {
+  listSecretarias(unidadeGestoraId?: number | null): Observable<readonly SecretariaItem[]> {
+    let params = new HttpParams();
+    if (unidadeGestoraId != null) {
+      params = params.set('unidadeGestoraId', unidadeGestoraId);
+    }
     return this.http
-      .get<HalCollection<SecretariaItem>>(`${this.apiUrl}/catalogo/secretarias`)
+      .get<HalCollection<SecretariaItem>>(`${this.apiUrl}/catalogo/secretarias`, { params })
       .pipe(map((res) => extractHalList<SecretariaItem>(res)));
   }
 
-  createSecretaria(descricao: string, sigla?: string | null): Observable<void> {
+  createSecretaria(
+    descricao: string,
+    sigla?: string | null,
+    unidadeGestoraId?: number | null,
+  ): Observable<void> {
     return this.http.post<void>(`${this.apiUrl}/catalogo/secretarias`, {
       descricao,
       sigla: sigla?.trim() ? sigla.trim().toUpperCase() : null,
+      unidadeGestoraId: unidadeGestoraId ?? null,
     });
   }
 
@@ -109,10 +118,12 @@ export class OrganizacaoService {
     descricao: string,
     version: number,
     sigla?: string | null,
+    unidadeGestoraId?: number | null,
   ): Observable<void> {
     return this.http.put<void>(`${this.apiUrl}/catalogo/secretarias/${id}`, {
       descricao,
       sigla: sigla?.trim() ? sigla.trim().toUpperCase() : null,
+      unidadeGestoraId: unidadeGestoraId ?? null,
       version,
     });
   }
@@ -122,20 +133,36 @@ export class OrganizacaoService {
     return this.http.delete<void>(`${this.apiUrl}/catalogo/secretarias/${id}`, { params });
   }
 
-  // ---- Setores ----
+  // ---- Setores (vinculados à Secretaria) ----
 
-  listSetores(): Observable<readonly SetorItem[]> {
+  listSetores(secretariaId?: number | null): Observable<readonly SetorItem[]> {
+    let params = new HttpParams();
+    if (secretariaId != null) {
+      params = params.set('secretariaId', secretariaId);
+    }
     return this.http
-      .get<HalCollection<SetorItem>>(`${this.apiUrl}/catalogo/setores`)
+      .get<HalCollection<SetorItem>>(`${this.apiUrl}/catalogo/setores`, { params })
       .pipe(map((res) => extractHalList<SetorItem>(res)));
   }
 
-  createSetor(descricao: string): Observable<void> {
-    return this.http.post<void>(`${this.apiUrl}/catalogo/setores`, { descricao });
+  createSetor(descricao: string, secretariaId?: number | null): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/catalogo/setores`, {
+      descricao,
+      secretariaId: secretariaId ?? null,
+    });
   }
 
-  updateSetor(id: number, descricao: string, version: number): Observable<void> {
-    return this.http.put<void>(`${this.apiUrl}/catalogo/setores/${id}`, { descricao, version });
+  updateSetor(
+    id: number,
+    descricao: string,
+    version: number,
+    secretariaId?: number | null,
+  ): Observable<void> {
+    return this.http.put<void>(`${this.apiUrl}/catalogo/setores/${id}`, {
+      descricao,
+      secretariaId: secretariaId ?? null,
+      version,
+    });
   }
 
   deleteSetor(id: number, version: number): Observable<void> {
@@ -143,11 +170,15 @@ export class OrganizacaoService {
     return this.http.delete<void>(`${this.apiUrl}/catalogo/setores/${id}`, { params });
   }
 
-  // ---- Locais + Georreferenciamento (SRID 4326) ----
+  // ---- Locais + Georreferenciamento (SRID 4326 — vinculados ao Setor) ----
 
-  listLocais(): Observable<readonly LocalItem[]> {
+  listLocais(setorId?: number | null): Observable<readonly LocalItem[]> {
+    let params = new HttpParams();
+    if (setorId != null) {
+      params = params.set('setorId', setorId);
+    }
     return this.http
-      .get<HalCollection<LocalItem>>(`${this.apiUrl}/catalogo/locais`)
+      .get<HalCollection<LocalItem>>(`${this.apiUrl}/catalogo/locais`, { params })
       .pipe(map((res) => extractHalList<LocalItem>(res)));
   }
 

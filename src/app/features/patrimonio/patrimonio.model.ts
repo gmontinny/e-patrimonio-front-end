@@ -60,6 +60,7 @@ export interface BemCadastrarRequest {
   readonly modeloId: number;
   readonly fornecedorId: number;
   readonly localId: number;
+  readonly unidadeGestoraId?: number | null;
 }
 
 export interface BemAlterarRequest {

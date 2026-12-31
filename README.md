@@ -281,7 +281,7 @@ npm test
 npx ng test --watch=false
 ```
 
-### Cobertura Atual (51 testes / 21 suítes passando)
+### Cobertura Atual (52 testes / 21 suítes passando)
 - `src/app/app.spec.ts` — bootstrap da aplicação
 - `src/app/core/services/layout-state.service.spec.ts` — tema institucional MT, alternância claro/escuro e reset
 - `src/app/core/services/map-style.service.spec.ts` — detecção do servidor vetorial local MT (`Martin`), fallback OpenFreeMap e resolução absoluta de URLs para o Web Worker
@@ -294,7 +294,7 @@ npx ng test --watch=false
 - `src/app/shared/components/lookup/lookup-field.component.spec.ts` — `ControlValueAccessor`, exibição código+descrição e limpeza
 - `src/app/shared/components/problem-alert/problem-alert.component.spec.ts` — exibição de `campos` RFC 9457 e ação de recarregar em `409`
 - `src/app/features/identidade/identidade.service.spec.ts` — normalização de CPF, controle de `version` em exclusão de roles e permissões
-- `src/app/features/organizacao/organizacao.service.spec.ts` — normalização de CNPJ/UF em Entes e `PATCH /coordenada` em Locais
+- `src/app/features/organizacao/organizacao.service.spec.ts` — normalização de CNPJ/UF em Entes, `PATCH /coordenada` em Locais e cascata hierárquica (`UG → Secretaria com sigla → Setor → Local`)
 - `src/app/features/catalogo/catalogo.service.spec.ts` — normalização de CNPJ em Fornecedores e extração HAL de Catálogos
 - `src/app/features/patrimonio/patrimonio.service.spec.ts` — cadastro/edição de bens sem `usuarioId`, upload `FormData` (Silo S3), dossiê PDF, aceite/recusa de transferência com `version`, depreciação, reavaliação/impairment, fechamento em lote e baixa patrimonial
 - `src/app/features/imoveis/imovel.service.spec.ts` — cadastro de bens imóveis, atualização de geometria `MultiPolygon`, sobreposições espaciais via HAL e normalização de GeoJSON

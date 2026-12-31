@@ -62,10 +62,15 @@ export interface DescricaoEntityData {
 
 export interface SecretariaData extends DescricaoEntityData {
   readonly sigla?: string | null;
+  readonly unidadeGestoraId?: number | null;
+}
+
+export interface SetorData extends DescricaoEntityData {
+  readonly secretariaId?: number | null;
 }
 
 export type SecretariaItem = HalResource<SecretariaData>;
-export type SetorItem = HalResource<DescricaoEntityData>;
+export type SetorItem = HalResource<SetorData>;
 
 export function formatSecretariaLabel(sec: {
   readonly sigla?: string | null;

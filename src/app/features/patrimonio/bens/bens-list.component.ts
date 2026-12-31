@@ -43,7 +43,14 @@ import {
   SubgrupoItem,
 } from '../../catalogo/catalogo.model';
 import { CatalogoService } from '../../catalogo/catalogo.service';
-import { LocalItem, SetorItem } from '../../organizacao/organizacao.model';
+import {
+  EnteItem,
+  LocalItem,
+  SecretariaItem,
+  SetorItem,
+  UnidadeGestoraItem,
+  formatSecretariaLabel,
+} from '../../organizacao/organizacao.model';
 import { OrganizacaoService } from '../../organizacao/organizacao.service';
 import { BemItem, SituacaoBem } from '../patrimonio.model';
 import { PatrimonioService } from '../patrimonio.service';
@@ -262,7 +269,49 @@ import { PatrimonioService } from '../patrimonio.service';
               }
             </div>
 
-            <!-- Cascata Setor -> Local -->
+            <!-- Cascata Organizacional Completa: Ente -> UG -> Secretaria -> Setor -> Local -->
+            <div class="col-md-4">
+              <label class="form-label fw-medium">Filtrar Ente</label>
+              <select
+                class="form-select"
+                [value]="selectedEnteId() ?? ''"
+                (change)="onEnteChange($event)"
+              >
+                <option value="">Todos os entes</option>
+                @for (e of entes(); track e.id) {
+                  <option [value]="e.id">{{ e.uf }} — {{ e.nome }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label fw-medium">Unidade Gestora (UG)</label>
+              <select
+                class="form-select"
+                formControlName="unidadeGestoraId"
+                (change)="onUgChange()"
+              >
+                <option [ngValue]="null">Todas as UGs</option>
+                @for (ug of filteredUnidades(); track ug.id) {
+                  <option [ngValue]="ug.id">{{ ug.codigo }} — {{ ug.nome }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label fw-medium">Filtrar Secretaria</label>
+              <select
+                class="form-select"
+                [value]="selectedSecretariaId() ?? ''"
+                (change)="onSecretariaChange($event)"
+              >
+                <option value="">Todas as secretarias</option>
+                @for (sec of filteredSecretarias(); track sec.id) {
+                  <option [value]="sec.id">{{ formatSec(sec) }}</option>
+                }
+              </select>
+            </div>
+
             <div class="col-md-4">
               <label class="form-label fw-medium">Filtrar Setor</label>
               <select
@@ -271,7 +320,7 @@ import { PatrimonioService } from '../patrimonio.service';
                 (change)="onSetorChange($event)"
               >
                 <option value="">Todos os setores</option>
-                @for (st of setores(); track st.id) {
+                @for (st of filteredSetores(); track st.id) {
                   <option [value]="st.id">{{ st.descricao }}</option>
                 }
               </select>
@@ -410,11 +459,16 @@ export class BensListComponent implements OnInit {
   protected readonly marcas = signal<readonly MarcaItem[]>([]);
   protected readonly modelos = signal<readonly ModeloItem[]>([]);
   protected readonly fornecedores = signal<readonly FornecedorItem[]>([]);
+  protected readonly entes = signal<readonly EnteItem[]>([]);
+  protected readonly unidades = signal<readonly UnidadeGestoraItem[]>([]);
+  protected readonly secretarias = signal<readonly SecretariaItem[]>([]);
   protected readonly setores = signal<readonly SetorItem[]>([]);
   protected readonly locais = signal<readonly LocalItem[]>([]);
 
   protected readonly selectedSubgrupoId = signal<number | null>(null);
   protected readonly selectedMarcaId = signal<number | null>(null);
+  protected readonly selectedEnteId = signal<number | null>(null);
+  protected readonly selectedSecretariaId = signal<number | null>(null);
   protected readonly selectedSetorId = signal<number | null>(null);
   protected readonly statusFilter = signal<'TODOS' | 'ATIVO' | 'INATIVO' | 'BAIXADO'>('TODOS');
   protected readonly localFilterId = signal<number | null>(null);
@@ -467,9 +521,40 @@ export class BensListComponent implements OnInit {
     })),
   );
 
+  protected readonly filteredUnidades = computed(() => {
+    const eid = this.selectedEnteId();
+    return eid ? this.unidades().filter((u) => u.enteId === eid) : this.unidades();
+  });
+
+  protected readonly filteredSecretarias = computed(() => {
+    const ugId = this.form.controls.unidadeGestoraId.value;
+    return ugId
+      ? this.secretarias().filter((s) => s.unidadeGestoraId === ugId)
+      : this.secretarias();
+  });
+
+  protected readonly filteredSetores = computed(() => {
+    const secId = this.selectedSecretariaId();
+    if (secId) {
+      return this.setores().filter((st) => st.secretariaId === secId);
+    }
+    const ugId = this.form.controls.unidadeGestoraId.value;
+    if (ugId) {
+      const secIds = new Set(this.filteredSecretarias().map((s) => s.id));
+      return this.setores().filter((st) => st.secretariaId != null && secIds.has(st.secretariaId));
+    }
+    return this.setores();
+  });
+
   protected readonly localOptions = computed<readonly LookupOption<LocalItem>[]>(() => {
     const st = this.selectedSetorId();
-    const filtered = st ? this.locais().filter((l) => l.setorId === st) : this.locais();
+    let filtered = this.locais();
+    if (st) {
+      filtered = filtered.filter((l) => l.setorId === st);
+    } else if (this.selectedSecretariaId() || this.form.controls.unidadeGestoraId.value) {
+      const setorIds = new Set(this.filteredSetores().map((s) => s.id));
+      filtered = filtered.filter((l) => l.setorId != null && setorIds.has(l.setorId));
+    }
     return filtered.map((l) => ({
       id: l.id,
       code: l.id,
@@ -516,6 +601,7 @@ export class BensListComponent implements OnInit {
     materialId: this.fb.control<number | null>(null, [Validators.required]),
     modeloId: this.fb.control<number | null>(null, [Validators.required]),
     fornecedorId: this.fb.control<number | null>(null, [Validators.required]),
+    unidadeGestoraId: this.fb.control<number | null>(null),
     localId: this.fb.control<number | null>(null, [Validators.required]),
     imagem: [''],
     observacao: [''],
@@ -540,6 +626,8 @@ export class BensListComponent implements OnInit {
       marcas: this.catalogoService.listMarcas().pipe(catchError(() => of([] as readonly MarcaItem[]))),
       modelos: this.catalogoService.listModelos().pipe(catchError(() => of([] as readonly ModeloItem[]))),
       fornecedores: this.catalogoService.listFornecedores().pipe(catchError(() => of([] as readonly FornecedorItem[]))),
+      entes: this.organizacaoService.listEntes().pipe(catchError(() => of([] as readonly EnteItem[]))),
+      secretarias: this.organizacaoService.listSecretarias().pipe(catchError(() => of([] as readonly SecretariaItem[]))),
       setores: this.organizacaoService.listSetores().pipe(catchError(() => of([] as readonly SetorItem[]))),
       locais: this.organizacaoService.listLocais().pipe(catchError(() => of([] as readonly LocalItem[]))),
     })
@@ -553,8 +641,19 @@ export class BensListComponent implements OnInit {
           this.marcas.set(data.marcas);
           this.modelos.set(data.modelos);
           this.fornecedores.set(data.fornecedores);
+          this.entes.set(data.entes);
+          this.secretarias.set(data.secretarias);
           this.setores.set(data.setores);
           this.locais.set(data.locais);
+          if (data.entes.length > 0) {
+            forkJoin(
+              data.entes.map((e) =>
+                this.organizacaoService
+                  .listUnidadesGestoras(e.id)
+                  .pipe(catchError(() => of([] as readonly UnidadeGestoraItem[]))),
+              ),
+            ).subscribe((lists) => this.unidades.set(lists.flat()));
+          }
         },
         error: (err: unknown) => {
           if (err instanceof HttpErrorResponse) {
@@ -639,10 +738,36 @@ export class BensListComponent implements OnInit {
     this.form.controls.modeloId.setValue(null);
   }
 
+  protected onEnteChange(event: Event): void {
+    const val = (event.target as HTMLSelectElement).value;
+    this.selectedEnteId.set(val ? Number(val) : null);
+    this.form.controls.unidadeGestoraId.setValue(null);
+    this.selectedSecretariaId.set(null);
+    this.selectedSetorId.set(null);
+    this.form.controls.localId.setValue(null);
+  }
+
+  protected onUgChange(): void {
+    this.selectedSecretariaId.set(null);
+    this.selectedSetorId.set(null);
+    this.form.controls.localId.setValue(null);
+  }
+
+  protected onSecretariaChange(event: Event): void {
+    const val = (event.target as HTMLSelectElement).value;
+    this.selectedSecretariaId.set(val ? Number(val) : null);
+    this.selectedSetorId.set(null);
+    this.form.controls.localId.setValue(null);
+  }
+
   protected onSetorChange(event: Event): void {
     const val = (event.target as HTMLSelectElement).value;
     this.selectedSetorId.set(val ? Number(val) : null);
     this.form.controls.localId.setValue(null);
+  }
+
+  protected formatSec(sec: SecretariaItem): string {
+    return formatSecretariaLabel(sec);
   }
 
   protected generateTombamento(): void {
@@ -657,6 +782,8 @@ export class BensListComponent implements OnInit {
   protected openCreateModal(): void {
     this.selectedSubgrupoId.set(null);
     this.selectedMarcaId.set(null);
+    this.selectedEnteId.set(null);
+    this.selectedSecretariaId.set(null);
     this.selectedSetorId.set(null);
     this.pcaspSuggestion.set(null);
     this.nfExtraction.set(null);
@@ -667,6 +794,7 @@ export class BensListComponent implements OnInit {
       materialId: null,
       modeloId: null,
       fornecedorId: null,
+      unidadeGestoraId: null,
       localId: null,
       imagem: '',
       observacao: '',
@@ -768,6 +896,7 @@ export class BensListComponent implements OnInit {
         materialId: val.materialId as number,
         modeloId: val.modeloId as number,
         fornecedorId: val.fornecedorId as number,
+        unidadeGestoraId: val.unidadeGestoraId,
         localId: val.localId as number,
         imagem: val.imagem.trim() || null,
         observacao: val.observacao.trim() || null,

@@ -29,7 +29,12 @@ import { MapViewerComponent } from '../../../shared/components/map/map-viewer.co
 import { GeoCoordinate, MapMarkerItem } from '../../../shared/components/map/map.model';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ProblemAlertComponent } from '../../../shared/components/problem-alert/problem-alert.component';
-import { LocalItem, SetorItem } from '../organizacao.model';
+import {
+  LocalItem,
+  SecretariaItem,
+  SetorItem,
+  formatSecretariaLabel,
+} from '../organizacao.model';
 import { OrganizacaoService } from '../organizacao.service';
 
 @Component({
@@ -98,7 +103,35 @@ import { OrganizacaoService } from '../organizacao.service';
       searchPlaceholder="Buscar local por descrição ou setor..."
       emptyTitle="Nenhum local cadastrado"
       (actionClick)="onAction($event)"
-    />
+    >
+      <div table-filters class="d-flex align-items-center flex-wrap gap-2">
+        <select
+          class="form-select form-select-sm"
+          style="width: auto; max-width: 230px"
+          aria-label="Filtrar por Secretaria"
+          [value]="filterSecretariaId() ?? ''"
+          (change)="onFilterSecretariaChange($event)"
+        >
+          <option value="">Todas as Secretarias</option>
+          @for (s of secretarias(); track s.id) {
+            <option [value]="s.id">{{ formatSec(s) }}</option>
+          }
+        </select>
+
+        <select
+          class="form-select form-select-sm"
+          style="width: auto; max-width: 230px"
+          aria-label="Filtrar por Setor"
+          [value]="filterSetorId() ?? ''"
+          (change)="onFilterSetorChange($event)"
+        >
+          <option value="">Todos os Setores</option>
+          @for (st of filterSetores(); track st.id) {
+            <option [value]="st.id">{{ st.descricao }}</option>
+          }
+        </select>
+      </div>
+    </app-data-table>
 
     <!-- Modal Criar / Editar Local -->
     <ng-template #localModal let-modal>
@@ -191,7 +224,10 @@ export class LocaisComponent implements OnInit {
   private readonly geoModal = viewChild<TemplateRef<unknown>>('geoModal');
 
   protected readonly locais = signal<readonly LocalItem[]>([]);
+  protected readonly secretarias = signal<readonly SecretariaItem[]>([]);
   protected readonly setores = signal<readonly SetorItem[]>([]);
+  protected readonly filterSecretariaId = signal<number | null>(null);
+  protected readonly filterSetorId = signal<number | null>(null);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly showOverviewMap = signal(false);
@@ -200,39 +236,65 @@ export class LocaisComponent implements OnInit {
   protected readonly selectedForGeo = signal<LocalItem | null>(null);
   protected readonly geoCoordinate = signal<GeoCoordinate | null>(null);
 
-  protected readonly setorMap = computed(() => new Map(this.setores().map((s) => [s.id, s.descricao])));
+  protected readonly secretariaMap = computed(
+    () => new Map(this.secretarias().map((s) => [s.id, formatSecretariaLabel(s)])),
+  );
+  protected readonly setorMap = computed(() => new Map(this.setores().map((s) => [s.id, s])));
 
-  protected readonly setorOptions = computed<readonly LookupOption<SetorItem>[]>(() =>
-    this.setores().map((s) => ({
+  protected readonly filterSetores = computed(() => {
+    const secId = this.filterSecretariaId();
+    return secId ? this.setores().filter((st) => st.secretariaId === secId) : this.setores();
+  });
+
+  protected readonly setorOptions = computed<readonly LookupOption<SetorItem>[]>(() => {
+    const secMap = this.secretariaMap();
+    return this.setores().map((s) => ({
       id: s.id,
       code: s.id,
       label: s.descricao,
+      subtitle: s.secretariaId ? secMap.get(s.secretariaId) : undefined,
       raw: s,
-    })),
-  );
+    }));
+  });
 
-  protected readonly mapMarkers = computed<readonly MapMarkerItem[]>(() =>
-    this.locais()
+  protected readonly mapMarkers = computed<readonly MapMarkerItem[]>(() => {
+    const secMap = this.secretariaMap();
+    return this.locais()
       .filter((l) => l.latitude !== null && l.latitude !== undefined && l.longitude !== null && l.longitude !== undefined)
-      .map((l) => ({
-        id: l.id,
-        latitude: l.latitude as number,
-        longitude: l.longitude as number,
-        title: l.descricao,
-        subtitle: l.setorId ? this.setorMap().get(l.setorId) ?? `Setor #${l.setorId}` : 'Sem setor',
-        color: '#1b3281',
-      })),
-  );
+      .map((l) => {
+        const setor = l.setorId ? this.setorMap().get(l.setorId) : undefined;
+        const secLabel = setor?.secretariaId ? secMap.get(setor.secretariaId) : undefined;
+        return {
+          id: l.id,
+          latitude: l.latitude as number,
+          longitude: l.longitude as number,
+          title: l.descricao,
+          subtitle: setor
+            ? secLabel
+              ? `${secLabel} • ${setor.descricao}`
+              : setor.descricao
+            : 'Sem setor',
+          color: '#1b3281',
+        };
+      });
+  });
 
   protected readonly columns = computed<readonly DataTableColumn<LocalItem>[]>(() => {
     const setoresById = this.setorMap();
+    const secMap = this.secretariaMap();
     return [
       { key: 'id', label: 'Código', width: '85px' },
       { key: 'descricao', label: 'Descrição do Local' },
       {
         key: 'setorId',
-        label: 'Setor',
-        formatter: (r) => (r.setorId ? setoresById.get(r.setorId) ?? `#${r.setorId}` : '—'),
+        label: 'Setor / Secretaria',
+        formatter: (r) => {
+          if (!r.setorId) return '—';
+          const setor = setoresById.get(r.setorId);
+          if (!setor) return `#${r.setorId}`;
+          const sec = setor.secretariaId ? secMap.get(setor.secretariaId) : null;
+          return sec ? `${setor.descricao} (${sec})` : setor.descricao;
+        },
       },
       {
         key: 'latitude',
@@ -266,13 +328,17 @@ export class LocaisComponent implements OnInit {
     this.problem.set(null);
 
     forkJoin({
-      locais: this.service.listLocais(),
+      locais: this.service.listLocais(this.filterSetorId()),
+      secretarias: this.service
+        .listSecretarias()
+        .pipe(catchError(() => of([] as readonly SecretariaItem[]))),
       setores: this.service.listSetores().pipe(catchError(() => of([] as readonly SetorItem[]))),
     })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: ({ locais, setores }) => {
+        next: ({ locais, secretarias, setores }) => {
           this.locais.set(locais);
+          this.secretarias.set(secretarias);
           this.setores.set(setores);
         },
         error: (err: unknown) => {
@@ -281,6 +347,38 @@ export class LocaisComponent implements OnInit {
           }
         },
       });
+  }
+
+  protected loadLocais(): void {
+    this.loading.set(true);
+    this.service
+      .listLocais(this.filterSetorId())
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: (list) => this.locais.set(list),
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse) {
+            this.problem.set(parseHttpError(err));
+          }
+        },
+      });
+  }
+
+  protected onFilterSecretariaChange(event: Event): void {
+    const val = (event.target as HTMLSelectElement).value;
+    this.filterSecretariaId.set(val ? Number(val) : null);
+    this.filterSetorId.set(null);
+    this.loadLocais();
+  }
+
+  protected onFilterSetorChange(event: Event): void {
+    const val = (event.target as HTMLSelectElement).value;
+    this.filterSetorId.set(val ? Number(val) : null);
+    this.loadLocais();
+  }
+
+  protected formatSec(sec: SecretariaItem): string {
+    return formatSecretariaLabel(sec);
   }
 
   protected openFormModal(item?: LocalItem): void {

@@ -42,4 +42,38 @@ describe('OrganizacaoService', () => {
     expect(geoReq.request.body).toEqual({ latitude: -15.6014, longitude: -56.0979, version: 2 });
     geoReq.flush(null, { status: 204, statusText: 'No Content' });
   });
+
+  it('deve filtrar e enviar vínculos hierárquicos UG -> Secretaria (com sigla) -> Setor -> Local', () => {
+    service.listSecretarias(7).subscribe();
+    const secListReq = httpMock.expectOne('/api/v1/catalogo/secretarias?unidadeGestoraId=7');
+    expect(secListReq.request.method).toBe('GET');
+    secListReq.flush({ _embedded: { secretariaResponseList: [] } });
+
+    service.createSecretaria('Secretaria de Educação', 'seduc', 7).subscribe();
+    const secCreateReq = httpMock.expectOne('/api/v1/catalogo/secretarias');
+    expect(secCreateReq.request.body).toEqual({
+      descricao: 'Secretaria de Educação',
+      sigla: 'SEDUC',
+      unidadeGestoraId: 7,
+    });
+    secCreateReq.flush(null, { status: 201, statusText: 'Created' });
+
+    service.listSetores(12).subscribe();
+    const setorListReq = httpMock.expectOne('/api/v1/catalogo/setores?secretariaId=12');
+    expect(setorListReq.request.method).toBe('GET');
+    setorListReq.flush({ _embedded: { setorResponseList: [] } });
+
+    service.createSetor('Patrimônio Central', 12).subscribe();
+    const setorCreateReq = httpMock.expectOne('/api/v1/catalogo/setores');
+    expect(setorCreateReq.request.body).toEqual({
+      descricao: 'Patrimônio Central',
+      secretariaId: 12,
+    });
+    setorCreateReq.flush(null, { status: 201, statusText: 'Created' });
+
+    service.listLocais(25).subscribe();
+    const localListReq = httpMock.expectOne('/api/v1/catalogo/locais?setorId=25');
+    expect(localListReq.request.method).toBe('GET');
+    localListReq.flush({ _embedded: { localResponseList: [] } });
+  });
 });

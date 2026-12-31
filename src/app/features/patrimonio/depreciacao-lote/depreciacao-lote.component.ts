@@ -83,6 +83,7 @@ import { PatrimonioService } from '../patrimonio.service';
               <select
                 class="form-select"
                 formControlName="unidadeGestoraId"
+                (change)="onLoteUgChange()"
                 [class.is-invalid]="
                   loteForm.controls.unidadeGestoraId.invalid &&
                   loteForm.controls.unidadeGestoraId.touched
@@ -401,11 +402,26 @@ export class DepreciacaoLoteComponent implements OnInit {
   protected onLoteEnteChange(): void {
     const enteId = this.loteForm.controls.enteId.value;
     this.loteForm.controls.unidadeGestoraId.setValue(null);
+    this.loteForm.controls.secretariaId.setValue(null);
     if (enteId) {
       this.loadUnidades(enteId);
     } else {
       this.unidades.set([]);
     }
+    this.loadSecretariasByUg(null);
+  }
+
+  protected onLoteUgChange(): void {
+    const ugId = this.loteForm.controls.unidadeGestoraId.value;
+    this.loteForm.controls.secretariaId.setValue(null);
+    this.loadSecretariasByUg(ugId);
+  }
+
+  private loadSecretariasByUg(ugId: number | null): void {
+    this.organizacaoService
+      .listSecretarias(ugId)
+      .pipe(catchError(() => of([] as readonly SecretariaItem[])))
+      .subscribe((list) => this.secretarias.set(list));
   }
 
   protected onTabelaEnteFilter(event: Event): void {

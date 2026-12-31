@@ -257,7 +257,7 @@ const RELATORIO_CARDS: readonly RelatorioCardDef[] = [
 
                   <div class="col-md-6">
                     <label class="form-label fs-12 fw-medium">Unidade Gestora</label>
-                    <select class="form-select form-select-sm" formControlName="unidadeGestoraId">
+                    <select class="form-select form-select-sm" formControlName="unidadeGestoraId" (change)="onUgChange()">
                       <option [ngValue]="null">Todas as UGs</option>
                       @for (ug of unidades(); track ug.id) {
                         <option [ngValue]="ug.id">{{ ug.codigo }} — {{ ug.nome }}</option>
@@ -267,7 +267,7 @@ const RELATORIO_CARDS: readonly RelatorioCardDef[] = [
 
                   <div class="col-md-6">
                     <label class="form-label fs-12 fw-medium">Secretaria</label>
-                    <select class="form-select form-select-sm" formControlName="secretariaId">
+                    <select class="form-select form-select-sm" formControlName="secretariaId" (change)="onSecretariaChange()">
                       <option [ngValue]="null">Todas as secretarias</option>
                       @for (s of secretarias(); track s.id) {
                         <option [ngValue]="s.id">{{ s.sigla ? s.sigla + ' — ' + s.descricao : s.descricao }}</option>
@@ -277,7 +277,7 @@ const RELATORIO_CARDS: readonly RelatorioCardDef[] = [
 
                   <div class="col-md-6">
                     <label class="form-label fs-12 fw-medium">Setor</label>
-                    <select class="form-select form-select-sm" formControlName="setorId">
+                    <select class="form-select form-select-sm" formControlName="setorId" (change)="onSetorChange()">
                       <option [ngValue]="null">Todos os setores</option>
                       @for (st of setores(); track st.id) {
                         <option [ngValue]="st.id">{{ st.descricao }}</option>
@@ -677,11 +677,49 @@ export class RelatoriosComponent implements OnInit {
   protected onEnteChange(): void {
     const enteId = this.form.controls.enteId.value;
     this.form.controls.unidadeGestoraId.setValue(null);
+    this.form.controls.secretariaId.setValue(null);
+    this.form.controls.setorId.setValue(null);
+    this.form.controls.localId.setValue(null);
     if (enteId) {
       this.loadUnidades(enteId);
     } else {
       this.unidades.set([]);
     }
+    this.loadSecretariasByUg(null);
+  }
+
+  protected onUgChange(): void {
+    const ugId = this.form.controls.unidadeGestoraId.value;
+    this.form.controls.secretariaId.setValue(null);
+    this.form.controls.setorId.setValue(null);
+    this.form.controls.localId.setValue(null);
+    this.loadSecretariasByUg(ugId);
+  }
+
+  protected onSecretariaChange(): void {
+    const secId = this.form.controls.secretariaId.value;
+    this.form.controls.setorId.setValue(null);
+    this.form.controls.localId.setValue(null);
+    this.organizacaoService
+      .listSetores(secId)
+      .pipe(catchError(() => of([] as readonly SetorItem[])))
+      .subscribe((list) => this.setores.set(list));
+  }
+
+  protected onSetorChange(): void {
+    const setorId = this.form.controls.setorId.value;
+    this.form.controls.localId.setValue(null);
+    this.organizacaoService
+      .listLocais(setorId)
+      .pipe(catchError(() => of([] as readonly LocalItem[])))
+      .subscribe((list) => this.locais.set(list));
+  }
+
+  private loadSecretariasByUg(ugId: number | null): void {
+    this.organizacaoService
+      .listSecretarias(ugId)
+      .pipe(catchError(() => of([] as readonly SecretariaItem[])))
+      .subscribe((list) => this.secretarias.set(list));
   }
 
   protected clearFilters(): void {
